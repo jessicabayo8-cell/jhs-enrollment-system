@@ -2,11 +2,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Check,
   Cloud,
+  Copy,
   Download,
   ExternalLink,
   FileText,
   FolderOpen,
+  Link2,
   Loader2,
   RefreshCw,
   Table2,
@@ -31,10 +34,22 @@ export default function SpreadsheetTabsPanel({
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
 
+  const [appsScriptUrl, setAppsScriptUrl] = useState("");
+  const [savingUrl, setSavingUrl] = useState(false);
+  const [showEasySetup, setShowEasySetup] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+
   const loadTabs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/tabs");
+      const [res, settingsRes] = await Promise.all([
+        fetch("/api/tabs"),
+        fetch("/api/settings/drive"),
+      ]);
+      if (settingsRes.ok) {
+        const s = await settingsRes.json();
+        setAppsScriptUrl(s.appsScriptUrl ?? "");
+      }
       if (res.ok) {
         const data = await res.json();
         const loadedTabs: SpreadsheetTabGroup[] = data.tabs ?? [];
@@ -82,6 +97,37 @@ export default function SpreadsheetTabsPanel({
     } finally {
       setSyncing(false);
     }
+  };
+
+  const handleSaveAppsScriptUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingUrl(true);
+    setSyncError(null);
+    try {
+      const res = await fetch("/api/settings/drive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ appsScriptUrl }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncError(data.error || "Failed to save URL.");
+        return;
+      }
+      setShowEasySetup(false);
+      await handleSyncNow();
+    } catch {
+      setSyncError("Network error while saving Google Drive connection.");
+    } finally {
+      setSavingUrl(false);
+    }
+  };
+
+  const handleCopyScript = async () => {
+    const code = `function doPost(e){try{var d=JSON.parse(e.postData.contents),sy=d.schoolYear||"SY 2026-2027",rn=sy+" JHS Enrollment",rf=getOrCreateFolder(DriveApp.getRootFolder(),rn),pu=0,du=0,pl={};(d.files||[]).forEach(function(f){var tf=rf;(f.folderPath||"").split("/").forEach(function(p){if(p)tf=getOrCreateFolder(tf,p)});var b=Utilities.newBlob(Utilities.base64Decode(f.base64),f.mimeType,f.filename),df=upsertFile(tf,f.filename,b);if(f.kind==="photo"){pu++;pl[f.recordId]=df.getUrl()}else{du++}});var ss=getOrCreateSpreadsheet(rf,sy+" JHS Master Enrollment");(d.tabs||[]).forEach(function(t){var s=ss.getSheetByName(t.tabName)||ss.insertSheet(t.tabName);s.clearContents();if(t.rows&&t.rows.length>0)s.getRange(1,1,t.rows.length,t.rows[0].length).setValues(t.rows)});var ds=ss.getSheetByName("Sheet1");if(ds&&ss.getSheets().length>1&&ds.getLastRow()===0)ss.deleteSheet(ds);return ContentService.createTextOutput(JSON.stringify({ok:true,rootFolderId:rf.getId(),rootFolderUrl:rf.getUrl(),spreadsheetId:ss.getId(),spreadsheetUrl:ss.getUrl(),photosUploaded:pu,docsUploaded:du,photoLinks:pl})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function getOrCreateFolder(p,n){var i=p.getFoldersByName(n);return i.hasNext()?i.next():p.createFolder(n)}function upsertFile(f,n,b){var i=f.getFilesByName(n);while(i.hasNext())i.next().setTrashed(true);return f.createFile(b)}function getOrCreateSpreadsheet(f,n){var i=f.getFilesByName(n);if(i.hasNext())return SpreadsheetApp.openById(i.next().getId());var ss=SpreadsheetApp.create(n);DriveApp.getFileById(ss.getId()).moveTo(f);return ss}`;
+    await navigator.clipboard.writeText(code);
+    setCopiedCode(true);
+    setTimeout(() => setCopiedCode(false), 2500);
   };
 
   const activeTab = tabs.find((t) => t.tabName === selectedTabName) ?? tabs[0];
@@ -151,6 +197,14 @@ export default function SpreadsheetTabsPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowEasySetup((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Link2 className="h-3.5 w-3.5 text-blue-600" />
+              {appsScriptUrl ? "Drive Connected" : "Connect Google Drive (Easy)"}
+            </button>
             {lastSync?.rootFolderUrl && (
               <a
                 href={lastSync.rootFolderUrl}
@@ -192,6 +246,72 @@ export default function SpreadsheetTabsPanel({
         {syncError && (
           <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
             {syncError}
+          </div>
+        )}
+
+        {showEasySetup && (
+          <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-xs text-slate-800">
+            <h4 className="mb-1.5 font-bold text-blue-900">
+              Easy Google Drive Connection (Just Click Allow — No Cloud Console!)
+            </h4>
+            <ol className="mb-3 list-inside list-decimal space-y-1 text-slate-700">
+              <li>
+                Open{" "}
+                <a
+                  href="https://script.google.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-blue-700 underline"
+                >
+                  script.google.com
+                </a>{" "}
+                and click <strong>New Project</strong>.
+              </li>
+              <li>
+                Click{" "}
+                <button
+                  type="button"
+                  onClick={handleCopyScript}
+                  className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 font-semibold text-blue-700 shadow-xs ring-1 ring-blue-200 hover:bg-blue-50"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-600" /> Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" /> Copy Script Code
+                    </>
+                  )}
+                </button>{" "}
+                and paste it into the editor (replace everything), then Save.
+              </li>
+              <li>
+                Click <strong>Deploy → New deployment → Web app</strong>, set{" "}
+                <strong>Who has access: Anyone</strong>, click{" "}
+                <strong>Deploy</strong>, and click <strong>Allow</strong>.
+              </li>
+              <li>Paste the Web App URL below and click Save &amp; Sync:</li>
+            </ol>
+            <form
+              onSubmit={handleSaveAppsScriptUrl}
+              className="flex flex-col gap-2 sm:flex-row"
+            >
+              <input
+                type="url"
+                value={appsScriptUrl}
+                onChange={(e) => setAppsScriptUrl(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingUrl}
+                className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+              >
+                {savingUrl ? "Saving..." : "Save & Sync to Drive"}
+              </button>
+            </form>
           </div>
         )}
 

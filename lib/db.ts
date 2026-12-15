@@ -63,6 +63,11 @@ function getDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_enrollments_grade ON enrollments(grade_level);
     CREATE INDEX IF NOT EXISTS idx_enrollments_type ON enrollments(student_type);
     CREATE INDEX IF NOT EXISTS idx_enrollments_status ON enrollments(status);
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT ''
+    );
   `);
 
   // Safe schema migrations for Drive & Spreadsheet Tab columns
@@ -300,6 +305,22 @@ export function deleteEnrollment(id: number): boolean {
   const db = getDb();
   const res = db.prepare(`DELETE FROM enrollments WHERE id = ?`).run(id);
   return res.changes > 0;
+}
+
+export function getAppSetting(key: string): string {
+  const db = getDb();
+  const row = db
+    .prepare(`SELECT value FROM app_settings WHERE key = ?`)
+    .get(key);
+  return row ? String(row.value) : "";
+}
+
+export function setAppSetting(key: string, value: string): void {
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO app_settings (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+  ).run(key, value);
 }
 
 export function getEnrollmentStats(): EnrollmentStats {

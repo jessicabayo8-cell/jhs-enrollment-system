@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { google } from "googleapis";
-import { listEnrollments, updateEnrollment } from "./db";
+import { getAppSetting, listEnrollments, updateEnrollment } from "./db";
 import {
   generateBatchRosterDocx,
   generateKasunduanDocx,
@@ -23,6 +23,12 @@ function hasGoogleCredentials(): boolean {
   return Boolean(
     process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_PRIVATE_KEY
   );
+}
+
+function getAppsScriptUrl(): string {
+  return (
+    process.env.GOOGLE_APPS_SCRIPT_URL || getAppSetting("apps_script_url") || ""
+  ).trim();
 }
 
 function getGoogleAuth() {
@@ -181,6 +187,149 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
   const foldersCreated = new Set<string>();
   let photosUploaded = 0;
   let docsUploaded = 0;
+
+  const appsScriptUrl = getAppsScriptUrl();
+  if (appsScriptUrl) {
+    const DOCX_MIME =
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    const filesPayload: Array<{
+      recordId?: number;
+      kind: "photo" | "doc";
+      folderPath: string;
+      filename: string;
+      mimeType: string;
+      base64: string;
+    }> = [];
+
+    for (const record of allRecords) {
+      const subPath = getTargetSubfolderName(record);
+      if (record.id_photo && !record.drive_photo_id.startsWith("gdrive:")) {
+        const buf = dataUrlToBuffer(record.id_photo);
+        if (buf) {
+          filesPayload.push({
+            recordId: record.id,
+            kind: "photo",
+            folderPath: `${subPath}/ID Photos`,
+            filename: `${record.lrn}_${sanitizeFilename(
+              record.last_name
+            )}_${sanitizeFilename(record.first_name)}.jpg`,
+            mimeType: "image/jpeg",
+            base64: buf.toString("base64"),
+          });
+          foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${subPath}/ID Photos`);
+        }
+      }
+
+      if (record.missing_psa || record.missing_sf10) {
+        const kBuf = await generateKasunduanDocx(record);
+        filesPayload.push({
+          kind: "doc",
+          folderPath: `${subPath}/Kasunduan`,
+          filename: `Kasunduan_${record.lrn}_${sanitizeFilename(
+            record.last_name
+          )}.docx`,
+          mimeType: DOCX_MIME,
+          base64: kBuf.toString("base64"),
+        });
+        foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${subPath}/Kasunduan`);
+      }
+    }
+
+    for (const group of tabGroups) {
+      const rBuf = await generateBatchRosterDocx(group);
+      filesPayload.push({
+        kind: "doc",
+        folderPath: "Batch Rosters",
+        filename: `${sanitizeFilename(group.tabName)}_Roster.docx`,
+        mimeType: DOCX_MIME,
+        base64: rBuf.toString("base64"),
+      });
+    }
+    foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/Batch Rosters`);
+
+    const tabsPayload = tabGroups.map((group) => ({
+      tabName: group.tabName,
+      rows: [
+        Array.from(EXACT_SPREADSHEET_HEADERS),
+        ...group.students.map((s) =>
+          enrollmentToSpreadsheetRow(s, group.tabName)
+        ),
+      ],
+    }));
+
+    const res = await fetch(appsScriptUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        schoolYear: SCHOOL_YEAR,
+        files: filesPayload,
+        tabs: tabsPayload,
+      }),
+      redirect: "follow",
+    });
+
+    const resultText = await res.text();
+    let resultJson: {
+      ok?: boolean;
+      error?: string;
+      rootFolderId?: string;
+      rootFolderUrl?: string;
+      spreadsheetId?: string;
+      spreadsheetUrl?: string;
+      photosUploaded?: number;
+      docsUploaded?: number;
+      photoLinks?: Record<string, string>;
+    };
+    try {
+      resultJson = JSON.parse(resultText);
+    } catch {
+      throw new Error(
+        "Unexpected response from Google Apps Script. Make sure you deployed it as Web App (Who has access: Anyone)."
+      );
+    }
+
+    if (!resultJson.ok) {
+      throw new Error(resultJson.error || "Apps Script sync failed.");
+    }
+
+    if (resultJson.photoLinks) {
+      for (const [recId, url] of Object.entries(resultJson.photoLinks)) {
+        updateEnrollment(Number(recId), {
+          drive_photo_id: `gdrive:${recId}`,
+          drive_photo_url: url,
+          drive_folder_id: resultJson.rootFolderId || "",
+        });
+      }
+    }
+
+    const summary: DriveSyncSummary = {
+      mode: "google-api",
+      schoolYear: SCHOOL_YEAR,
+      rootFolderName: `${SCHOOL_YEAR} JHS Enrollment`,
+      rootFolderId: resultJson.rootFolderId,
+      rootFolderUrl: resultJson.rootFolderUrl,
+      spreadsheetId: resultJson.spreadsheetId,
+      spreadsheetUrl: resultJson.spreadsheetUrl,
+      foldersCreated: Array.from(foldersCreated),
+      tabsSynced: tabGroups.map((g) => ({
+        tabName: g.tabName,
+        rowCount: g.totalCount,
+        maleCount: g.maleCount,
+        femaleCount: g.femaleCount,
+      })),
+      photosUploaded: resultJson.photosUploaded ?? 0,
+      docsUploaded: resultJson.docsUploaded ?? 0,
+      message: `Synced ${tabGroups.length} tab(s), ${
+        resultJson.photosUploaded ?? 0
+      } photo(s), and ${
+        resultJson.docsUploaded ?? 0
+      } .docx file(s) to your Google Drive folder!`,
+      syncedAt: new Date().toISOString(),
+    };
+    writeSavedState(summary);
+    return summary;
+  }
 
   if (!hasGoogleCredentials()) {
     // Local Mirror Mode
