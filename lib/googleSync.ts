@@ -4,6 +4,10 @@ import { Readable } from "node:stream";
 import { google } from "googleapis";
 import { listEnrollments, updateEnrollment } from "./db";
 import {
+  generateBatchRosterDocx,
+  generateKasunduanDocx,
+} from "./docxGenerators";
+import {
   buildSpreadsheetTabGroups,
   enrollmentToSpreadsheetRow,
   EXACT_SPREADSHEET_HEADERS,
@@ -64,6 +68,8 @@ async function findOrCreateDriveFolder(
     q,
     fields: "files(id, name)",
     spaces: "drive",
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
   });
 
   if (existing.data.files && existing.data.files.length > 0) {
@@ -77,9 +83,57 @@ async function findOrCreateDriveFolder(
       parents: parentId ? [parentId] : undefined,
     },
     fields: "id",
+    supportsAllDrives: true,
   });
 
   return created.data.id!;
+}
+
+async function upsertDriveFile(
+  drive: ReturnType<typeof google.drive>,
+  filename: string,
+  mimeType: string,
+  buffer: Buffer,
+  parentId: string
+): Promise<{ id: string; webViewLink: string }> {
+  const escaped = filename.replace(/'/g, "\\'");
+  const existing = await drive.files.list({
+    q: `name='${escaped}' and '${parentId}' in parents and trashed=false`,
+    fields: "files(id, webViewLink)",
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+  });
+
+  if (existing.data.files && existing.data.files.length > 0) {
+    const fileId = existing.data.files[0].id!;
+    const updated = await drive.files.update({
+      fileId,
+      media: { mimeType, body: Readable.from(buffer) },
+      fields: "id, webViewLink",
+      supportsAllDrives: true,
+    });
+    return {
+      id: updated.data.id || fileId,
+      webViewLink:
+        updated.data.webViewLink ||
+        `https://drive.google.com/file/d/${fileId}/view`,
+    };
+  }
+
+  const created = await drive.files.create({
+    requestBody: { name: filename, parents: [parentId] },
+    media: { mimeType, body: Readable.from(buffer) },
+    fields: "id, webViewLink",
+    supportsAllDrives: true,
+  });
+
+  const fileId = created.data.id!;
+  return {
+    id: fileId,
+    webViewLink:
+      created.data.webViewLink ||
+      `https://drive.google.com/file/d/${fileId}/view`,
+  };
 }
 
 function readSavedState(): Partial<DriveSyncSummary> {
@@ -108,17 +162,16 @@ export function getLastSyncState(): DriveSyncSummary | null {
 
 /**
  * Re-computes 60-student balanced tabs, updates assigned_tab on every student in SQLite,
- * organizes Drive folders & uploads student ID photos, and syncs Spreadsheet tabs.
+ * organizes Drive folders & uploads student ID photos, Kasunduan .docx, and Batch Roster .docx,
+ * and syncs Google Sheets tabs.
  */
 export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> {
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
 
   // Persist assigned_tab for every student
-  const tabLookup = new Map<number, string>();
   for (const group of tabGroups) {
     for (const student of group.students) {
-      tabLookup.set(student.id, group.tabName);
       if (student.assigned_tab !== group.tabName) {
         updateEnrollment(student.id, { assigned_tab: group.tabName });
       }
@@ -127,9 +180,10 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
 
   const foldersCreated = new Set<string>();
   let photosUploaded = 0;
+  let docsUploaded = 0;
 
   if (!hasGoogleCredentials()) {
-    // Local Mirror Mode (deterministic folder & photo organization ready for deployment)
+    // Local Mirror Mode
     if (!fs.existsSync(LOCAL_DRIVE_ROOT)) {
       fs.mkdirSync(LOCAL_DRIVE_ROOT, { recursive: true });
     }
@@ -148,8 +202,7 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
           const filename = `${record.lrn}_${sanitizeFilename(
             record.last_name
           )}_${sanitizeFilename(record.first_name)}.jpg`;
-          const filePath = path.join(photoFolder, filename);
-          fs.writeFileSync(filePath, buffer);
+          fs.writeFileSync(path.join(photoFolder, filename), buffer);
           const localRel = `drive-mirror/${SCHOOL_YEAR}/${subPath}/ID Photos/${filename}`;
           updateEnrollment(record.id, {
             drive_photo_id: `local:${filename}`,
@@ -159,6 +212,36 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
           photosUploaded++;
         }
       }
+
+      if (record.missing_psa || record.missing_sf10) {
+        const kasunduanFolder = path.join(
+          LOCAL_DRIVE_ROOT,
+          subPath,
+          "Kasunduan"
+        );
+        if (!fs.existsSync(kasunduanFolder)) {
+          fs.mkdirSync(kasunduanFolder, { recursive: true });
+        }
+        foldersCreated.add(`${SCHOOL_YEAR}/${subPath}/Kasunduan`);
+        const kBuffer = await generateKasunduanDocx(record);
+        const kFilename = `Kasunduan_${record.lrn}_${sanitizeFilename(
+          record.last_name
+        )}.docx`;
+        fs.writeFileSync(path.join(kasunduanFolder, kFilename), kBuffer);
+        docsUploaded++;
+      }
+    }
+
+    const rosterFolder = path.join(LOCAL_DRIVE_ROOT, "Batch Rosters");
+    if (!fs.existsSync(rosterFolder)) {
+      fs.mkdirSync(rosterFolder, { recursive: true });
+    }
+    foldersCreated.add(`${SCHOOL_YEAR}/Batch Rosters`);
+    for (const group of tabGroups) {
+      const rBuffer = await generateBatchRosterDocx(group);
+      const rFilename = `${sanitizeFilename(group.tabName)}_Roster.docx`;
+      fs.writeFileSync(path.join(rosterFolder, rFilename), rBuffer);
+      docsUploaded++;
     }
 
     const summary: DriveSyncSummary = {
@@ -173,8 +256,9 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
         femaleCount: g.femaleCount,
       })),
       photosUploaded,
+      docsUploaded,
       message:
-        "Tabs grouped (60 students/tab) & local Drive mirror synced. Add GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY to sync directly to Google Drive & Google Sheets.",
+        "Tabs grouped (60 students/tab) & local Drive mirror synced. Add GOOGLE_SERVICE_ACCOUNT_EMAIL, GOOGLE_PRIVATE_KEY, and GOOGLE_DRIVE_ROOT_FOLDER_ID to save all files directly in your Google Drive folder.",
       syncedAt: new Date().toISOString(),
     };
     writeSavedState(summary);
@@ -196,63 +280,86 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
   foldersCreated.add(rootFolderName);
 
   const folderCache = new Map<string, string>();
-  const getPhotoFolderId = async (subPath: string): Promise<string> => {
-    if (folderCache.has(subPath)) return folderCache.get(subPath)!;
+  const getSubFolderId = async (
+    subPath: string,
+    leafFolder: string
+  ): Promise<string> => {
+    const cacheKey = `${subPath}/${leafFolder}`;
+    if (folderCache.has(cacheKey)) return folderCache.get(cacheKey)!;
     const parts = subPath.split("/");
     let currentParent = rootFolderId;
     for (const part of parts) {
       currentParent = await findOrCreateDriveFolder(drive, part, currentParent);
     }
-    const photosFolderId = await findOrCreateDriveFolder(
+    const leafId = await findOrCreateDriveFolder(
       drive,
-      "ID Photos",
+      leafFolder,
       currentParent
     );
-    foldersCreated.add(`${rootFolderName}/${subPath}/ID Photos`);
-    folderCache.set(subPath, photosFolderId);
-    return photosFolderId;
+    foldersCreated.add(`${rootFolderName}/${subPath}/${leafFolder}`);
+    folderCache.set(cacheKey, leafId);
+    return leafId;
   };
 
-  // Upload missing ID photos to Drive
+  const DOCX_MIME =
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  // 1. Upload ID photos & Kasunduan .docx files into Drive
   for (const record of allRecords) {
+    const subPath = getTargetSubfolderName(record);
+
     if (record.id_photo && !record.drive_photo_id.startsWith("gdrive:")) {
       const buffer = dataUrlToBuffer(record.id_photo);
       if (buffer) {
-        const subPath = getTargetSubfolderName(record);
-        const folderId = await getPhotoFolderId(subPath);
+        const folderId = await getSubFolderId(subPath, "ID Photos");
         const filename = `${record.lrn}_${sanitizeFilename(
           record.last_name
         )}_${sanitizeFilename(record.first_name)}.jpg`;
 
-        const uploadRes = await drive.files.create({
-          requestBody: {
-            name: filename,
-            parents: [folderId],
-          },
-          media: {
-            mimeType: "image/jpeg",
-            body: Readable.from(buffer),
-          },
-          fields: "id, webViewLink",
-        });
-
-        const fileId = uploadRes.data.id || "";
-        const webViewLink =
-          uploadRes.data.webViewLink ||
-          `https://drive.google.com/file/d/${fileId}/view`;
+        const uploaded = await upsertDriveFile(
+          drive,
+          filename,
+          "image/jpeg",
+          buffer,
+          folderId
+        );
 
         updateEnrollment(record.id, {
-          drive_photo_id: `gdrive:${fileId}`,
-          drive_photo_url: webViewLink,
+          drive_photo_id: `gdrive:${uploaded.id}`,
+          drive_photo_url: uploaded.webViewLink,
           drive_folder_id: folderId,
         });
-        record.drive_photo_url = webViewLink;
+        record.drive_photo_url = uploaded.webViewLink;
         photosUploaded++;
       }
     }
+
+    if (record.missing_psa || record.missing_sf10) {
+      const kFolderId = await getSubFolderId(subPath, "Kasunduan");
+      const kBuffer = await generateKasunduanDocx(record);
+      const kFilename = `Kasunduan_${record.lrn}_${sanitizeFilename(
+        record.last_name
+      )}.docx`;
+      await upsertDriveFile(drive, kFilename, DOCX_MIME, kBuffer, kFolderId);
+      docsUploaded++;
+    }
   }
 
-  // Find or create Google Spreadsheet
+  // 2. Upload 60-Student Batch Roster .docx files into Batch Rosters folder
+  const rosterFolderId = await findOrCreateDriveFolder(
+    drive,
+    "Batch Rosters",
+    rootFolderId
+  );
+  foldersCreated.add(`${rootFolderName}/Batch Rosters`);
+  for (const group of tabGroups) {
+    const rBuffer = await generateBatchRosterDocx(group);
+    const rFilename = `${sanitizeFilename(group.tabName)}_Roster.docx`;
+    await upsertDriveFile(drive, rFilename, DOCX_MIME, rBuffer, rosterFolderId);
+    docsUploaded++;
+  }
+
+  // 3. Find or create Master Google Spreadsheet inside rootFolderId
   const saved = readSavedState();
   let spreadsheetId =
     process.env.GOOGLE_SPREADSHEET_ID || saved.spreadsheetId || "";
@@ -267,21 +374,19 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
     });
     spreadsheetId = createSheetRes.data.spreadsheetId!;
 
-    // Move spreadsheet into rootFolderId
     await drive.files.update({
       fileId: spreadsheetId,
       addParents: rootFolderId,
       fields: "id, parents",
+      supportsAllDrives: true,
     });
   }
 
-  // Fetch existing sheet tabs
   const meta = await sheets.spreadsheets.get({ spreadsheetId });
   const existingTitles = new Set(
     (meta.data.sheets || []).map((s) => s.properties?.title || "")
   );
 
-  // Create any missing tabs
   const requests: Array<{ addSheet: { properties: { title: string } } }> = [];
   for (const group of tabGroups) {
     if (!existingTitles.has(group.tabName)) {
@@ -295,7 +400,6 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
     });
   }
 
-  // Clear and populate each tab cleanly
   for (const group of tabGroups) {
     const rows = [
       Array.from(EXACT_SPREADSHEET_HEADERS),
@@ -320,6 +424,7 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
     schoolYear: SCHOOL_YEAR,
     rootFolderName,
     rootFolderId,
+    rootFolderUrl: `https://drive.google.com/drive/folders/${rootFolderId}`,
     spreadsheetId,
     spreadsheetUrl: `https://docs.google.com/spreadsheets/d/${spreadsheetId}`,
     foldersCreated: Array.from(foldersCreated),
@@ -330,7 +435,8 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
       femaleCount: g.femaleCount,
     })),
     photosUploaded,
-    message: `Synced ${tabGroups.length} tab(s) and ${photosUploaded} photo(s) to Google Drive & Google Sheets.`,
+    docsUploaded,
+    message: `Synced ${tabGroups.length} tab(s), ${photosUploaded} photo(s), and ${docsUploaded} .docx file(s) to Google Drive & Sheets.`,
     syncedAt: new Date().toISOString(),
   };
 

@@ -352,20 +352,34 @@ export default function RegistrarDashboard({
             <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900">
               Kasunduan &amp; Drive Links
             </h3>
-            {lastSync?.spreadsheetUrl ? (
-              <a
-                href={lastSync.spreadsheetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
-              >
-                Google Sheet <ExternalLink className="h-3 w-3" />
-              </a>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                <FolderOpen className="h-3 w-3" /> Local Mirror
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {lastSync?.rootFolderUrl && (
+                <a
+                  href={lastSync.rootFolderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline"
+                >
+                  Drive Folder <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              {lastSync?.spreadsheetUrl ? (
+                <a
+                  href={lastSync.spreadsheetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                >
+                  Google Sheet <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                !lastSync?.rootFolderUrl && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                    <FolderOpen className="h-3 w-3" /> Local Mirror
+                  </span>
+                )
+              )}
+            </div>
           </div>
           {records.filter((r) => r.missing_psa || r.missing_sf10).length ===
           0 ? (

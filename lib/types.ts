@@ -58,6 +58,7 @@ export interface DriveSyncSummary {
   schoolYear: string;
   rootFolderName: string;
   rootFolderId?: string;
+  rootFolderUrl?: string;
   spreadsheetId?: string;
   spreadsheetUrl?: string;
   foldersCreated: string[];
@@ -68,6 +69,7 @@ export interface DriveSyncSummary {
     femaleCount: number;
   }>;
   photosUploaded: number;
+  docsUploaded?: number;
   message: string;
   syncedAt: string;
 }
