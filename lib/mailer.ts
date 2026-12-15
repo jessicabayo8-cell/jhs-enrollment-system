@@ -1,0 +1,155 @@
+import nodemailer from "nodemailer";
+import { generateKasunduanDocx } from "./docxGenerators";
+import type { EnrollmentRecord } from "./types";
+
+export interface TicketEmailResult {
+  sent: boolean;
+  statusLabel: string;
+  detail: string;
+  hasKasunduanAttachment: boolean;
+}
+
+const SCHOOL_NAME =
+  process.env.SCHOOL_NAME || "Junior High School (Grades 7–10)";
+const SCHOOL_CONTACT =
+  process.env.SCHOOL_CONTACT ||
+  "Office of the School Registrar • registrar@jhs-enrollment.edu.ph";
+
+export async function sendEnrollmentTicketEmail(
+  record: EnrollmentRecord
+): Promise<TicketEmailResult> {
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || "587");
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.SMTP_FROM || user || "registrar@jhs-enrollment.edu.ph";
+
+  const hasMissingDocs = Boolean(record.missing_psa || record.missing_sf10);
+
+  if (!host || !user || !pass) {
+    return {
+      sent: false,
+      statusLabel: hasMissingDocs
+        ? "Ticket & Kasunduan Ready (SMTP not configured)"
+        : "Ticket Generated (SMTP not configured)",
+      detail:
+        "Digital ticket was generated and saved. Configure SMTP_HOST, SMTP_USER, and SMTP_PASS to enable automatic email delivery.",
+      hasKasunduanAttachment: hasMissingDocs,
+    };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    });
+
+    const fullName = [
+      `${record.last_name},`,
+      record.first_name,
+      record.middle_name,
+      record.extension,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const enrolleeTypeLabel =
+      record.student_type === "Transferee" && record.origin_school_type
+        ? `${record.student_type} - ${record.origin_school_type}`
+        : record.student_type;
+
+    const missingItems: string[] = [];
+    if (record.missing_psa) missingItems.push("PSA Birth Certificate");
+    if (record.missing_sf10) {
+      missingItems.push("SF10 (Learner's Permanent Academic Record)");
+    }
+
+    const attachments: Array<{
+      filename: string;
+      content: Buffer;
+      contentType: string;
+    }> = [];
+
+    if (hasMissingDocs) {
+      const kasunduanBuffer = await generateKasunduanDocx(record);
+      const safeLast = record.last_name.replace(/[^a-zA-Z0-9_-]/g, "_");
+      attachments.push({
+        filename: `Kasunduan_${record.lrn}_${safeLast}.docx`,
+        content: kasunduanBuffer,
+        contentType:
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+    }
+
+    const requirementsHtml =
+      missingItems.length > 0
+        ? `
+          <div style="margin-top:16px;padding:12px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;color:#92400e;">
+            <strong>Pending Requirements:</strong> ${missingItems.join(", ")}<br/>
+            <strong>Promised Submission Date:</strong> ${
+              record.promised_submission_date || "To be scheduled"
+            }<br/>
+            <span style="font-size:12px;">Attached is your <strong>Kasunduan (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date.</span>
+          </div>
+        `
+        : `
+          <div style="margin-top:16px;padding:12px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;">
+            <strong>Requirements Status:</strong> Complete (No missing PSA or SF10 noted).
+          </div>
+        `;
+
+    await transporter.sendMail({
+      from,
+      to: record.guardian_email,
+      subject: `Enrollment Transaction Ticket ${record.ticket_code} — ${fullName}`,
+      attachments,
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;padding:24px;color:#0f172a;">
+          <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#1d4ed8;text-transform:uppercase;">${SCHOOL_NAME}</p>
+          <h2 style="margin:0 0 12px;color:#0f172a;">Enrollment Transaction Ticket</h2>
+          <p style="margin:0 0 16px;font-size:14px;color:#334155;">
+            Dear <strong>${record.guardian_name}</strong>,<br/>
+            Thank you for submitting the enrollment application. Below are your official transaction details:
+          </p>
+
+          <table style="width:100%;border-collapse:collapse;font-size:14px;border-top:1px solid #e2e8f0;">
+            <tr><td style="padding:8px 0;color:#64748b;width:42%;">Ticket / Reference Number</td><td style="padding:8px 0;font-weight:700;color:#1d4ed8;">${record.ticket_code}</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;">Date &amp; Time of Transaction</td><td style="padding:8px 0;">${new Date(record.created_at).toLocaleString()}</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;">Student Name</td><td style="padding:8px 0;font-weight:700;">${fullName}</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;">LRN</td><td style="padding:8px 0;font-family:monospace;">${record.lrn}</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;">Grade Level &amp; Enrollee Type</td><td style="padding:8px 0;">${record.grade_level} (${enrolleeTypeLabel})</td></tr>
+          </table>
+
+          ${requirementsHtml}
+
+          <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;">
+            <strong>Next Steps:</strong><br/>
+            Please keep this Ticket / Reference Number and present it at the School Registrar's Office during document verification and section assignment.<br/><br/>
+            <span style="font-size:12px;color:#64748b;">${SCHOOL_CONTACT}</span>
+          </div>
+        </div>
+      `,
+    });
+
+    return {
+      sent: true,
+      statusLabel: hasMissingDocs
+        ? `Sent with Kasunduan (.docx) to ${record.guardian_email}`
+        : `Sent to ${record.guardian_email}`,
+      detail: hasMissingDocs
+        ? `Enrollment ticket and Kasunduan (.docx) emailed to ${record.guardian_email}.`
+        : `Enrollment ticket emailed to ${record.guardian_email}.`,
+      hasKasunduanAttachment: hasMissingDocs,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown SMTP error";
+    return {
+      sent: false,
+      statusLabel: "Email Failed (Ticket Saved)",
+      detail: message,
+      hasKasunduanAttachment: hasMissingDocs,
+    };
+  }
+}

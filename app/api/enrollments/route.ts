@@ -1,0 +1,169 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAdminSession } from "@/lib/auth";
+import {
+  createEnrollment,
+  listEnrollments,
+  updateEnrollment,
+} from "@/lib/db";
+import { sendEnrollmentTicketEmail } from "@/lib/mailer";
+import { syncEnrollmentDriveAndSheets } from "@/lib/googleSync";
+import type { EnrollmentFormPayload } from "@/lib/types";
+
+export async function GET(request: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const { searchParams } = new URL(request.url);
+    const records = listEnrollments({
+      search: searchParams.get("search") ?? undefined,
+      gradeLevel: searchParams.get("gradeLevel") ?? undefined,
+      studentType: searchParams.get("studentType") ?? undefined,
+      status: searchParams.get("status") ?? undefined,
+      missingDocsOnly: searchParams.get("missingDocsOnly") === "true",
+    });
+
+    return NextResponse.json({ enrollments: records });
+  } catch (error) {
+    console.error("GET /api/enrollments error:", error);
+    return NextResponse.json(
+      { error: "Failed to load enrollment records." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json()) as Partial<EnrollmentFormPayload>;
+
+    const requiredFields: Array<[keyof EnrollmentFormPayload, string]> = [
+      ["last_name", "LAST NAME"],
+      ["first_name", "FIRST NAME"],
+      ["sex", "SEX"],
+      ["lrn", "LRN"],
+      ["birthdate", "BIRTHDATE"],
+      ["barangay", "BARANGAY"],
+      ["city_address", "CITY ADDRESS"],
+      ["guardian_name", "GUARDIAN'S NAME"],
+      ["guardian_contact", "GUARDIAN'S CONTACT #"],
+      ["guardian_email", "GUARDIAN'S EMAIL"],
+      ["grade_level", "GRADE LEVEL"],
+      ["student_type", "STUDENT TYPE"],
+    ];
+
+    for (const [key, label] of requiredFields) {
+      const val = body[key];
+      if (typeof val !== "string" || !val.trim()) {
+        return NextResponse.json(
+          { error: `${label} is required.` },
+          { status: 400 }
+        );
+      }
+    }
+
+    const cleanLrn = String(body.lrn).replace(/\D/g, "");
+    if (cleanLrn.length !== 12) {
+      return NextResponse.json(
+        { error: "LRN must be a valid 12-digit Learner Reference Number." },
+        { status: 400 }
+      );
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(String(body.guardian_email).trim())) {
+      return NextResponse.json(
+        { error: "Please provide a valid Guardian Email address." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      body.student_type === "Transferee" &&
+      !body.origin_school_type
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Please select whether the transferee's school of origin is a Public School or Private School.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      (body.missing_psa || body.missing_sf10) &&
+      !body.promised_submission_date?.trim()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Please select a Promised Submission Date for the missing document(s).",
+        },
+        { status: 400 }
+      );
+    }
+
+    const payload: EnrollmentFormPayload = {
+      last_name: String(body.last_name),
+      first_name: String(body.first_name),
+      middle_name: String(body.middle_name ?? ""),
+      extension: String(body.extension ?? ""),
+      sex: body.sex!,
+      lrn: cleanLrn,
+      birthdate: String(body.birthdate),
+      house_number: String(body.house_number ?? ""),
+      street: String(body.street ?? ""),
+      barangay: String(body.barangay),
+      city_address: String(body.city_address),
+      guardian_name: String(body.guardian_name),
+      guardian_contact: String(body.guardian_contact),
+      guardian_email: String(body.guardian_email),
+      grade_level: body.grade_level!,
+      student_type: body.student_type!,
+      origin_school_type: body.origin_school_type ?? "",
+      missing_psa: Boolean(body.missing_psa),
+      missing_sf10: Boolean(body.missing_sf10),
+      promised_submission_date: String(body.promised_submission_date ?? ""),
+      id_photo: String(body.id_photo ?? ""),
+    };
+
+    const created = createEnrollment(payload, "Processing");
+    const emailResult = await sendEnrollmentTicketEmail(created);
+    let updated =
+      updateEnrollment(created.id, { email_status: emailResult.statusLabel }) ??
+      created;
+
+    let syncSummary = null;
+    try {
+      syncSummary = await syncEnrollmentDriveAndSheets();
+      const refreshed = listEnrollments().find((r) => r.id === created.id);
+      if (refreshed) updated = refreshed;
+    } catch (syncErr) {
+      console.error("Auto-sync after enrollment failed:", syncErr);
+    }
+
+    return NextResponse.json(
+      {
+        enrollment: updated,
+        emailResult,
+        syncSummary,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.toLowerCase().includes("unique") && message.toLowerCase().includes("lrn")) {
+      return NextResponse.json(
+        { error: "A student with this 12-digit LRN is already enrolled." },
+        { status: 409 }
+      );
+    }
+    console.error("POST /api/enrollments error:", error);
+    return NextResponse.json(
+      { error: "Failed to save enrollment record." },
+      { status: 500 }
+    );
+  }
+}

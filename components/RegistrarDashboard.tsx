@@ -1,0 +1,817 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Download,
+  ExternalLink,
+  Eye,
+  FileCheck2,
+  FileText,
+  FolderOpen,
+  Loader2,
+  Search,
+  Table2,
+  Trash2,
+  User,
+  Users,
+} from "lucide-react";
+import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
+import type {
+  DriveSyncSummary,
+  EnrollmentRecord,
+  EnrollmentStats,
+  EnrollmentStatus,
+  SpreadsheetTabGroup,
+} from "@/lib/types";
+
+interface RegistrarDashboardProps {
+  refreshTrigger: number;
+  onViewTicket: (record: EnrollmentRecord) => void;
+}
+
+export default function RegistrarDashboard({
+  refreshTrigger,
+  onViewTicket,
+}: RegistrarDashboardProps) {
+  const [records, setRecords] = useState<EnrollmentRecord[]>([]);
+  const [stats, setStats] = useState<EnrollmentStats | null>(null);
+  const [tabsSummary, setTabsSummary] = useState<SpreadsheetTabGroup[]>([]);
+  const [lastSync, setLastSync] = useState<DriveSyncSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<"records" | "tabs">("records");
+
+  const [search, setSearch] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("All");
+  const [typeFilter, setTypeFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [missingDocsOnly, setMissingDocsOnly] = useState(false);
+
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set("search", search.trim());
+      if (gradeFilter !== "All") params.set("gradeLevel", gradeFilter);
+      if (typeFilter !== "All") params.set("studentType", typeFilter);
+      if (statusFilter !== "All") params.set("status", statusFilter);
+      if (missingDocsOnly) params.set("missingDocsOnly", "true");
+
+      const [enrollRes, statsRes, tabsRes] = await Promise.all([
+        fetch(`/api/enrollments?${params.toString()}`),
+        fetch("/api/stats"),
+        fetch("/api/tabs"),
+      ]);
+
+      if (enrollRes.ok) {
+        const d = await enrollRes.json();
+        setRecords(d.enrollments ?? []);
+      }
+      if (statsRes.ok) {
+        const s = await statsRes.json();
+        setStats(s.stats ?? null);
+      }
+      if (tabsRes.ok) {
+        const t = await tabsRes.json();
+        setTabsSummary(t.tabs ?? []);
+        setLastSync(t.lastSync ?? null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch dashboard:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, gradeFilter, typeFilter, statusFilter, missingDocsOnly]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchDashboard();
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [fetchDashboard, refreshTrigger]);
+
+  const handleStatusChange = async (id: number, status: EnrollmentStatus) => {
+    const res = await fetch(`/api/enrollments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      fetchDashboard();
+    }
+  };
+
+  const handleClearMissingDoc = async (
+    record: EnrollmentRecord,
+    field: "missing_psa" | "missing_sf10"
+  ) => {
+    const res = await fetch(`/api/enrollments/${record.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: false }),
+    });
+    if (res.ok) {
+      fetchDashboard();
+    }
+  };
+
+  const handleDelete = async (id: number, name: string) => {
+    if (!window.confirm(`Delete enrollment record for ${name}?`)) return;
+    const res = await fetch(`/api/enrollments/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      fetchDashboard();
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = [
+      "TICKET CODE",
+      "LAST NAME",
+      "FIRST NAME",
+      "MIDDLE NAME",
+      "EXTENSION",
+      "SEX",
+      "LRN",
+      "BIRTHDATE",
+      "HOUSE NUMBER",
+      "STREET",
+      "BARANGAY",
+      "CITY ADDRESS",
+      "GUARDIAN'S NAME",
+      "GUARDIAN'S CONTACT #",
+      "GUARDIAN'S EMAIL",
+      "GRADE LEVEL",
+      "STUDENT TYPE",
+      "ORIGIN SCHOOL",
+      "MISSING PSA",
+      "MISSING SF10",
+      "PROMISED SUBMISSION DATE",
+      "STATUS",
+    ];
+
+    const escapeCsv = (val: string | boolean) => {
+      const str = String(val ?? "");
+      if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = records.map((r) =>
+      [
+        r.ticket_code,
+        r.last_name,
+        r.first_name,
+        r.middle_name,
+        r.extension,
+        r.sex,
+        r.lrn,
+        r.birthdate,
+        r.house_number,
+        r.street,
+        r.barangay,
+        r.city_address,
+        r.guardian_name,
+        r.guardian_contact,
+        r.guardian_email,
+        r.grade_level,
+        r.student_type,
+        r.origin_school_type,
+        r.missing_psa ? "YES" : "NO",
+        r.missing_sf10 ? "YES" : "NO",
+        r.promised_submission_date,
+        r.status,
+      ]
+        .map(escapeCsv)
+        .join(",")
+    );
+
+    const csv = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `jhs-enrollments-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* KPI Summary Cards */}
+      {stats && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="rounded-xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <span>Total Enrollees</span>
+              <Users className="h-4 w-4 text-blue-600" />
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold text-slate-900">
+              {stats.total}
+            </p>
+          </div>
+
+          {(["Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const).map(
+            (grade) => (
+              <div
+                key={grade}
+                className="rounded-xl border border-slate-200/90 bg-white/95 p-4 shadow-sm"
+              >
+                <span className="text-xs font-semibold text-slate-500">
+                  {grade}
+                </span>
+                <p className="mt-1.5 text-2xl font-extrabold text-blue-700">
+                  {stats.byGrade[grade]}
+                </p>
+              </div>
+            )
+          )}
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50/95 p-4 shadow-sm">
+            <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+              <span>Missing Docs</span>
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+            </div>
+            <p className="mt-1.5 text-2xl font-extrabold text-amber-900">
+              {stats.withMissingDocs}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Verification & Quick Actions Overview */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Panel 1: Grade 7 Priority Batches */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800">
+              Grade 7 Priority Batches
+            </h3>
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+              60/tab • M/F Balanced
+            </span>
+          </div>
+          {tabsSummary.filter((t) => t.category === "Grade 7 Priority")
+            .length === 0 ? (
+            <p className="text-xs text-slate-500">No Grade 7 batches yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {tabsSummary
+                .filter((t) => t.category === "Grade 7 Priority")
+                .map((t) => (
+                  <div
+                    key={t.tabName}
+                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-800">
+                        {t.tabName}
+                      </span>
+                      <span className="ml-2 text-slate-500">
+                        {t.totalCount}/60 ({t.maleCount}M / {t.femaleCount}F)
+                      </span>
+                    </div>
+                    <a
+                      href={`/api/tabs/roster?tab=${encodeURIComponent(
+                        t.tabName
+                      )}`}
+                      download
+                      className="inline-flex items-center gap-1 rounded bg-blue-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-800"
+                    >
+                      <FileText className="h-3 w-3" /> Roster
+                    </a>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+
+        {/* Panel 2: Transferee Tabs (Public vs. Private) */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+              Transferee Tabs &amp; Origin
+            </h3>
+            <span className="text-[11px] font-semibold text-slate-500">
+              Public:{" "}
+              {
+                records.filter(
+                  (r) =>
+                    r.student_type === "Transferee" &&
+                    r.origin_school_type === "Public School"
+                ).length
+              }{" "}
+              • Private:{" "}
+              {
+                records.filter(
+                  (r) =>
+                    r.student_type === "Transferee" &&
+                    r.origin_school_type === "Private School"
+                ).length
+              }
+            </span>
+          </div>
+          {tabsSummary.filter((t) => t.category === "Transferees").length ===
+          0 ? (
+            <p className="text-xs text-slate-500">No transferee batches yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {tabsSummary
+                .filter((t) => t.category === "Transferees")
+                .map((t) => (
+                  <div
+                    key={t.tabName}
+                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-800">
+                        {t.tabName}
+                      </span>
+                      <span className="ml-2 text-slate-500">
+                        {t.totalCount}/60 ({t.maleCount}M / {t.femaleCount}F)
+                      </span>
+                    </div>
+                    <a
+                      href={`/api/tabs/roster?tab=${encodeURIComponent(
+                        t.tabName
+                      )}`}
+                      download
+                      className="inline-flex items-center gap-1 rounded bg-blue-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-blue-800"
+                    >
+                      <FileText className="h-3 w-3" /> Roster
+                    </a>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+
+        {/* Panel 3: Missing PSA/SF10 Kasunduan & Drive Links */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900">
+              Kasunduan &amp; Drive Links
+            </h3>
+            {lastSync?.spreadsheetUrl ? (
+              <a
+                href={lastSync.spreadsheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+              >
+                Google Sheet <ExternalLink className="h-3 w-3" />
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                <FolderOpen className="h-3 w-3" /> Local Mirror
+              </span>
+            )}
+          </div>
+          {records.filter((r) => r.missing_psa || r.missing_sf10).length ===
+          0 ? (
+            <p className="text-xs text-slate-500">
+              All enrollees have complete PSA &amp; SF10 documents.
+            </p>
+          ) : (
+            <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
+              {records
+                .filter((r) => r.missing_psa || r.missing_sf10)
+                .slice(0, 5)
+                .map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0 truncate pr-2">
+                      <span className="font-semibold text-slate-800">
+                        {r.last_name}, {r.first_name}
+                      </span>
+                      <span className="ml-1.5 text-[11px] text-amber-800">
+                        Due: {r.promised_submission_date || "TBD"}
+                      </span>
+                    </div>
+                    <a
+                      href={`/api/enrollments/${r.id}/kasunduan`}
+                      download
+                      className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-amber-700"
+                    >
+                      <FileText className="h-3 w-3" /> .docx
+                    </a>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sub-view Switcher: All Enrollees vs 60-Student Tabs & Drive Sync */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setViewMode("records")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            viewMode === "records"
+              ? "bg-blue-700 text-white shadow-xs"
+              : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          All Enrollees
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode("tabs")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            viewMode === "tabs"
+              ? "bg-blue-700 text-white shadow-xs"
+              : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <Table2 className="h-4 w-4" />
+          60-Student Tabs &amp; Drive Sync
+        </button>
+      </div>
+
+      {viewMode === "tabs" ? (
+        <SpreadsheetTabsPanel refreshTrigger={refreshTrigger} />
+      ) : (
+        <>
+
+      {/* Search & Filters Card */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by Name, 12-digit LRN, Ticket Code, or Guardian..."
+              className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <select
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value)}
+              aria-label="Filter by Grade Level"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+            >
+              <option value="All">All Grades</option>
+              <option value="Grade 7">Grade 7</option>
+              <option value="Grade 8">Grade 8</option>
+              <option value="Grade 9">Grade 9</option>
+              <option value="Grade 10">Grade 10</option>
+            </select>
+
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              aria-label="Filter by Student Type"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+            >
+              <option value="All">All Types</option>
+              <option value="Incoming Grade 7">Incoming Grade 7</option>
+              <option value="Transferee">Transferee</option>
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by Status"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+            >
+              <option value="All">All Status</option>
+              <option value="Pending">Pending</option>
+              <option value="Verified">Verified</option>
+              <option value="Enrolled">Enrolled</option>
+            </select>
+
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={missingDocsOnly}
+                onChange={(e) => setMissingDocsOnly(e.target.checked)}
+                className="h-3.5 w-3.5 rounded text-amber-600"
+              />
+              Missing Docs
+            </label>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={records.length === 0}
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 sm:col-span-1"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Records List */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
+            <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+            Loading enrollment records...
+          </div>
+        ) : records.length === 0 ? (
+          <div className="py-14 text-center text-sm text-slate-500">
+            No enrollment records match the current filters.
+          </div>
+        ) : (
+          <>
+            {/* Mobile & Tablet Card View */}
+            <div className="divide-y divide-slate-200 md:hidden">
+              {records.map((r) => (
+                <div key={r.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      {r.id_photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={r.id_photo}
+                          alt={r.first_name}
+                          className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                          <User className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="text-sm font-bold text-slate-900">
+                          {r.last_name}, {r.first_name} {r.middle_name}
+                        </p>
+                        <p className="font-mono text-xs text-slate-500">
+                          LRN: {r.lrn}
+                        </p>
+                        <p className="text-xs font-medium text-blue-700">
+                          {r.grade_level} • {r.student_type}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-800">
+                      {r.ticket_code}
+                    </span>
+                  </div>
+
+                  {(r.missing_psa || r.missing_sf10) && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      {r.missing_psa && (
+                        <button
+                          type="button"
+                          onClick={() => handleClearMissingDoc(r, "missing_psa")}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                          title="Tap to mark PSA as submitted"
+                        >
+                          <FileCheck2 className="h-3 w-3" /> Missing PSA
+                        </button>
+                      )}
+                      {r.missing_sf10 && (
+                        <button
+                          type="button"
+                          onClick={() => handleClearMissingDoc(r, "missing_sf10")}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                          title="Tap to mark SF10 as submitted"
+                        >
+                          <FileCheck2 className="h-3 w-3" /> Missing SF10
+                        </button>
+                      )}
+                      <span className="text-[11px] text-slate-500">
+                        Due: {r.promised_submission_date}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <select
+                      value={r.status}
+                      onChange={(e) =>
+                        handleStatusChange(
+                          r.id,
+                          e.target.value as EnrollmentStatus
+                        )
+                      }
+                      aria-label={`Status for ${r.first_name}`}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Verified">Verified</option>
+                      <option value="Enrolled">Enrolled</option>
+                    </select>
+
+                    <div className="flex items-center gap-2">
+                      {(r.missing_psa || r.missing_sf10) && (
+                        <a
+                          href={`/api/enrollments/${r.id}/kasunduan`}
+                          download
+                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800"
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Kasunduan
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onViewTicket(r)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> Ticket
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDelete(r.id, `${r.last_name}, ${r.first_name}`)
+                        }
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                        aria-label="Delete record"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/90 text-xs font-bold uppercase tracking-wider text-slate-600">
+                    <th className="px-4 py-3">Learner</th>
+                    <th className="px-4 py-3">LRN &amp; Ticket</th>
+                    <th className="px-4 py-3">Grade / Type</th>
+                    <th className="px-4 py-3">Guardian</th>
+                    <th className="px-4 py-3">Documents</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {records.map((r) => (
+                    <tr key={r.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {r.id_photo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={r.id_photo}
+                              alt={r.first_name}
+                              className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                              <User className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              {r.last_name}, {r.first_name} {r.middle_name}{" "}
+                              {r.extension}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {r.sex} • {r.barangay}, {r.city_address}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-mono text-xs font-semibold text-slate-800">
+                          {r.lrn}
+                        </div>
+                        <div className="font-mono text-[11px] font-bold text-blue-700">
+                          {r.ticket_code}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-800">
+                          {r.grade_level}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {r.student_type}
+                          {r.origin_school_type
+                            ? ` • ${r.origin_school_type}`
+                            : ""}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-medium text-slate-800">
+                          {r.guardian_name}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {r.guardian_contact}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {!r.missing_psa && !r.missing_sf10 ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                            Complete
+                          </span>
+                        ) : (
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap gap-1">
+                              {r.missing_psa && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleClearMissingDoc(r, "missing_psa")
+                                  }
+                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                  title="Click to mark PSA submitted"
+                                >
+                                  PSA ✓?
+                                </button>
+                              )}
+                              {r.missing_sf10 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleClearMissingDoc(r, "missing_sf10")
+                                  }
+                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                  title="Click to mark SF10 submitted"
+                                >
+                                  SF10 ✓?
+                                </button>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Due: {r.promised_submission_date || "TBD"}
+                            </div>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <select
+                          value={r.status}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              r.id,
+                              e.target.value as EnrollmentStatus
+                            )
+                          }
+                          aria-label={`Status for ${r.first_name}`}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                            r.status === "Enrolled"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                              : r.status === "Verified"
+                              ? "border-blue-300 bg-blue-50 text-blue-800"
+                              : "border-slate-300 bg-white text-slate-700"
+                          }`}
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Verified">Verified</option>
+                          <option value="Enrolled">Enrolled</option>
+                        </select>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {(r.missing_psa || r.missing_sf10) && (
+                            <a
+                              href={`/api/enrollments/${r.id}/kasunduan`}
+                              download
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                              title="Download A4 Kasunduan (.docx)"
+                            >
+                              <FileText className="h-3.5 w-3.5" /> Kasunduan
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onViewTicket(r)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> Ticket
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDelete(
+                                r.id,
+                                `${r.last_name}, ${r.first_name}`
+                              )
+                            }
+                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                            title="Delete record"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+        </>
+      )}
+    </div>
+  );
+}

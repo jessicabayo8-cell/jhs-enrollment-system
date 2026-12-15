@@ -1,0 +1,201 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ClipboardList,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  ShieldCheck,
+} from "lucide-react";
+import EnrollmentForm from "./EnrollmentForm";
+import RegistrarDashboard from "./RegistrarDashboard";
+import EnrollmentTicketModal from "./EnrollmentTicketModal";
+import AdminLoginScreen from "./AdminLoginScreen";
+import type { EnrollmentRecord } from "@/lib/types";
+
+export default function EnrollmentApp() {
+  const [activeTab, setActiveTab] = useState<"form" | "admin">("form");
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [ticketRecord, setTicketRecord] = useState<EnrollmentRecord | null>(
+    null
+  );
+  const [ticketEmailDetail, setTicketEmailDetail] = useState<
+    string | undefined
+  >(undefined);
+
+  const [adminUser, setAdminUser] = useState<{
+    username: string;
+    role: string;
+  } | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/auth/session")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.authenticated && data.user) {
+          setAdminUser(data.user);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCheckingAuth(false));
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setAdminUser(null);
+    setActiveTab("form");
+  };
+
+  const handleSubmitted = (
+    record: EnrollmentRecord,
+    emailInfo?: { sent: boolean; statusLabel: string; detail: string }
+  ) => {
+    setTicketRecord(record);
+    setTicketEmailDetail(emailInfo?.detail);
+    setRefreshTrigger((n) => n + 1);
+  };
+
+  return (
+    <div className="relative min-h-screen text-slate-900">
+      {/* Subtle School Background Image + Soft Frosted Overlay */}
+      <div
+        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat print:hidden"
+        style={{ backgroundImage: "url('/assets/school-bg.jpg')" }}
+        aria-hidden="true"
+      />
+      <div
+        className="fixed inset-0 -z-10 bg-slate-50/88 backdrop-blur-[3px] print:hidden"
+        aria-hidden="true"
+      />
+
+      {/* Responsive Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 shadow-xs backdrop-blur-md print:hidden">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/school-logo.png"
+              alt="School Logo"
+              className="h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs sm:h-12 sm:w-12"
+            />
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                Junior High School • Grades 7–10
+              </p>
+              <h1 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                Student Enrollment System
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+            <nav
+              className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:flex sm:flex-none sm:items-center"
+              aria-label="Primary Navigation"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab("form")}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                  activeTab === "form"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <ClipboardList className="h-4 w-4" />
+                Enrollment Form
+              </button>
+
+              {adminUser ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("admin")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                    activeTab === "admin"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Admin Dashboard
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("admin")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                    activeTab === "admin"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  Admin Login
+                </button>
+              )}
+            </nav>
+
+            {adminUser && (
+              <div className="flex items-center gap-2">
+                <span className="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 md:inline-flex">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {adminUser.username}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  title="Log out of Admin session"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        {activeTab === "form" ? (
+          <EnrollmentForm onSubmitted={handleSubmitted} />
+        ) : checkingAuth ? (
+          <div className="py-16 text-center text-sm text-slate-500">
+            Checking administrator session...
+          </div>
+        ) : !adminUser ? (
+          <AdminLoginScreen
+            onSuccess={(user) => {
+              setAdminUser(user);
+              setActiveTab("admin");
+              setRefreshTrigger((n) => n + 1);
+            }}
+            onBackToForm={() => setActiveTab("form")}
+          />
+        ) : (
+          <RegistrarDashboard
+            refreshTrigger={refreshTrigger}
+            onViewTicket={(record) => {
+              setTicketEmailDetail(undefined);
+              setTicketRecord(record);
+            }}
+          />
+        )}
+      </main>
+
+      {/* Ticket Modal */}
+      <EnrollmentTicketModal
+        record={ticketRecord}
+        emailDetail={ticketEmailDetail}
+        onClose={() => setTicketRecord(null)}
+        onRecordUpdated={(updated) => {
+          setTicketRecord(updated);
+          setRefreshTrigger((n) => n + 1);
+        }}
+      />
+    </div>
+  );
+}
