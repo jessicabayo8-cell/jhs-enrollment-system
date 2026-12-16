@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminSession } from "@/lib/auth";
+import { getAdminSession, verifyQrToken } from "@/lib/auth";
 import {
   createEnrollment,
   listEnrollments,
@@ -40,7 +40,19 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Partial<EnrollmentFormPayload>;
+    const body = (await request.json()) as Partial<
+      EnrollmentFormPayload & { qr_token?: string }
+    >;
+
+    if (body.qr_token) {
+      const qrCheck = verifyQrToken(body.qr_token);
+      if (!qrCheck.valid) {
+        return NextResponse.json(
+          { error: qrCheck.message },
+          { status: qrCheck.reason === "expired" ? 410 : 400 }
+        );
+      }
+    }
 
     const requiredFields: Array<[keyof EnrollmentFormPayload, string]> = [
       ["last_name", "LAST NAME"],

@@ -93,3 +93,97 @@ export async function getAdminSession(): Promise<{
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   return verifySessionToken(token);
 }
+
+export interface QrTokenPayload {
+  lrn?: string;
+  last_name?: string;
+  first_name?: string;
+  grade_level?: string;
+  student_type?: string;
+  origin_school_type?: string;
+  exp: number;
+}
+
+export function createQrToken(
+  data: Omit<QrTokenPayload, "exp">,
+  expiresInMinutes: number
+): { token: string; expiresAt: string } {
+  const mins = Math.max(1, Math.min(1440, Math.round(expiresInMinutes || 20)));
+  const exp = Math.floor(Date.now() / 1000) + mins * 60;
+  const payloadObj: QrTokenPayload = { ...data, exp };
+  const payload = Buffer.from(JSON.stringify(payloadObj), "utf-8").toString(
+    "base64url"
+  );
+  const sig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`qr:${payload}`)
+    .digest("base64url");
+
+  return {
+    token: `${payload}.${sig}`,
+    expiresAt: new Date(exp * 1000).toISOString(),
+  };
+}
+
+export function verifyQrToken(token: string | undefined):
+  | { valid: true; data: QrTokenPayload; expiresAt: string }
+  | { valid: false; reason: "expired" | "invalid"; message: string } {
+  if (!token || !token.includes(".")) {
+    return {
+      valid: false,
+      reason: "invalid",
+      message: "Invalid QR / Barcode link.",
+    };
+  }
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) {
+    return {
+      valid: false,
+      reason: "invalid",
+      message: "Invalid QR / Barcode link.",
+    };
+  }
+
+  const expectedSig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`qr:${payload}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig, "utf-8");
+  const expectedBuf = Buffer.from(expectedSig, "utf-8");
+  if (
+    sigBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(sigBuf, expectedBuf)
+  ) {
+    return {
+      valid: false,
+      reason: "invalid",
+      message: "Invalid or tampered QR / Barcode link.",
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf-8")
+    ) as QrTokenPayload;
+    if (!parsed.exp || Math.floor(Date.now() / 1000) > parsed.exp) {
+      return {
+        valid: false,
+        reason: "expired",
+        message:
+          "This QR / Barcode link has expired. Please request a new one from the School Registrar.",
+      };
+    }
+    return {
+      valid: true,
+      data: parsed,
+      expiresAt: new Date(parsed.exp * 1000).toISOString(),
+    };
+  } catch {
+    return {
+      valid: false,
+      reason: "invalid",
+      message: "Malformed QR / Barcode link.",
+    };
+  }
+}

@@ -68,12 +68,12 @@ function EnrollmentAppShell() {
     <div className="relative min-h-screen text-slate-900">
       {/* Very Subtle School Background Image + High-Clarity Light Scrim */}
       <div
-        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat opacity-45 print:hidden"
+        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat opacity-25 print:hidden"
         style={{ backgroundImage: "url('/assets/school-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-0 -z-10 bg-slate-50/82 backdrop-blur-[4px] print:hidden"
+        className="fixed inset-0 -z-10 bg-slate-50/86 backdrop-blur-[3px] print:hidden"
         aria-hidden="true"
       />
 

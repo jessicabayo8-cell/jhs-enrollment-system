@@ -179,7 +179,7 @@ export function createEnrollment(
     payload.street.trim(),
     payload.barangay.trim(),
     payload.city_address.trim(),
-    payload.guardian_name.trim(),
+    payload.guardian_name.trim().toUpperCase(),
     payload.guardian_contact.trim(),
     payload.guardian_email.trim().toLowerCase(),
     payload.grade_level,
@@ -301,7 +301,7 @@ export function updateEnrollment(
         : existing.city_address,
     guardian_name:
       updates.guardian_name !== undefined
-        ? updates.guardian_name.trim()
+        ? updates.guardian_name.trim().toUpperCase()
         : existing.guardian_name,
     guardian_contact:
       updates.guardian_contact !== undefined

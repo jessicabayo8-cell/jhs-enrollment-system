@@ -61,12 +61,77 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const { toast } = useFeedback();
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_FORM);
   const [qrPrefilled, setQrPrefilled] = useState(false);
+  const [qrToken, setQrToken] = useState<string | null>(null);
+  const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null);
+  const [qrBlockedMessage, setQrBlockedMessage] = useState<string | null>(null);
+  const [verifyingQr, setVerifyingQr] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    const token = params.get("qr_token");
+
+    if (token) {
+      setVerifyingQr(true);
+      setQrToken(token);
+      fetch(`/api/qr/verify?token=${encodeURIComponent(token)}`)
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok || !data.valid) {
+            const msg =
+              data.message ||
+              "This QR / Barcode link has expired or is invalid.";
+            setQrBlockedMessage(msg);
+            toast({
+              type: "error",
+              title: "QR / Barcode Expired",
+              message: msg,
+            });
+            return;
+          }
+          const d = data.data || {};
+          const updates: Partial<EnrollmentFormPayload> = {};
+          if (d.lrn) updates.lrn = String(d.lrn).replace(/\D/g, "");
+          if (d.last_name) updates.last_name = String(d.last_name).toUpperCase();
+          if (d.first_name) {
+            updates.first_name = String(d.first_name).toUpperCase();
+          }
+          if (
+            d.grade_level &&
+            ["Grade 7", "Grade 8", "Grade 9", "Grade 10"].includes(d.grade_level)
+          ) {
+            updates.grade_level = d.grade_level as GradeLevel;
+          }
+          if (
+            d.student_type &&
+            ["Incoming Grade 7", "Transferee"].includes(d.student_type)
+          ) {
+            updates.student_type = d.student_type as StudentType;
+          }
+          if (
+            d.origin_school_type &&
+            ["Public School", "Private School"].includes(d.origin_school_type)
+          ) {
+            updates.origin_school_type = d.origin_school_type as OriginSchoolType;
+          }
+          setForm((prev) => ({ ...prev, ...updates }));
+          setQrPrefilled(true);
+          setQrExpiresAt(data.expiresAt ?? null);
+          toast({
+            type: "info",
+            title: "QR / Barcode Verified",
+            message: "Pre-filled details loaded. Please complete the form.",
+          });
+        })
+        .catch(() => {
+          setQrBlockedMessage("Could not verify QR / Barcode link.");
+        })
+        .finally(() => setVerifyingQr(false));
+      return;
+    }
+
     if (params.get("qr") !== "1") return;
 
     const updates: Partial<EnrollmentFormPayload> = {};
@@ -104,11 +169,23 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
     }
   }, [toast]);
 
+  const UPPERCASE_FIELDS = new Set<keyof EnrollmentFormPayload>([
+    "last_name",
+    "first_name",
+    "middle_name",
+    "extension",
+    "guardian_name",
+  ]);
+
   const updateField = <K extends keyof EnrollmentFormPayload>(
     key: K,
     value: EnrollmentFormPayload[K]
   ) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    const nextVal =
+      UPPERCASE_FIELDS.has(key) && typeof value === "string"
+        ? (value.toUpperCase() as EnrollmentFormPayload[K])
+        : value;
+    setForm((prev) => ({ ...prev, [key]: nextVal }));
   };
 
   const handleStudentTypeChange = (type: StudentType) => {
@@ -163,7 +240,11 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
       const res = await fetch("/api/enrollments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, lrn: cleanLrn }),
+        body: JSON.stringify({
+          ...form,
+          lrn: cleanLrn,
+          qr_token: qrToken ?? undefined,
+        }),
       });
 
       const data = await res.json();
@@ -201,16 +282,52 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const labelClass =
     "mb-1.5 block text-xs lg:text-sm font-bold uppercase tracking-wide text-slate-700";
 
+  if (verifyingQr) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-8 text-center shadow-lg">
+        <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-blue-600" />
+        <p className="text-base font-bold text-slate-900">
+          Verifying Enrollment QR / Barcode...
+        </p>
+      </div>
+    );
+  }
+
+  if (qrBlockedMessage) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-white/95 p-8 text-center shadow-xl">
+        <AlertCircle className="mx-auto mb-3 h-12 w-12 text-rose-600" />
+        <h2 className="text-xl font-extrabold text-slate-900">
+          QR / Barcode Link Expired
+        </h2>
+        <p className="mt-2 text-sm lg:text-base text-slate-600">
+          {qrBlockedMessage}
+        </p>
+        <p className="mt-4 text-xs text-slate-500">
+          Please ask the School Registrar or Enrollment Officer to generate a
+          new time-limited QR / Barcode link.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {qrPrefilled && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/95 p-4 text-sm lg:text-base text-blue-900 shadow-xs">
-          <QrCode className="h-5 w-5 shrink-0 text-blue-700" />
-          <span>
-            <strong>Enrollment QR Scanned:</strong> Pre-filled details have
-            been loaded. Please complete the remaining fields and capture your
-            School ID photo.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/95 p-4 text-sm lg:text-base text-blue-900 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <QrCode className="h-5 w-5 shrink-0 text-blue-700" />
+            <span>
+              <strong>Enrollment QR Scanned:</strong> Pre-filled details have
+              been loaded. Please complete the remaining fields and capture your
+              School ID photo.
+            </span>
+          </div>
+          {qrExpiresAt && (
+            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">
+              Expires at {new Date(qrExpiresAt).toLocaleTimeString()}
+            </span>
+          )}
         </div>
       )}
 

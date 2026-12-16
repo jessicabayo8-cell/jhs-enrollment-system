@@ -137,7 +137,7 @@ export default function AdminEditModal({
                 required
                 value={form.last_name}
                 onChange={(e) =>
-                  setForm({ ...form, last_name: e.target.value })
+                  setForm({ ...form, last_name: e.target.value.toUpperCase() })
                 }
                 className={inputClass}
               />
@@ -149,7 +149,7 @@ export default function AdminEditModal({
                 required
                 value={form.first_name}
                 onChange={(e) =>
-                  setForm({ ...form, first_name: e.target.value })
+                  setForm({ ...form, first_name: e.target.value.toUpperCase() })
                 }
                 className={inputClass}
               />
@@ -160,7 +160,7 @@ export default function AdminEditModal({
                 type="text"
                 value={form.middle_name}
                 onChange={(e) =>
-                  setForm({ ...form, middle_name: e.target.value })
+                  setForm({ ...form, middle_name: e.target.value.toUpperCase() })
                 }
                 className={inputClass}
               />
@@ -171,7 +171,7 @@ export default function AdminEditModal({
                 type="text"
                 value={form.extension}
                 onChange={(e) =>
-                  setForm({ ...form, extension: e.target.value })
+                  setForm({ ...form, extension: e.target.value.toUpperCase() })
                 }
                 className={inputClass}
               />
@@ -272,7 +272,10 @@ export default function AdminEditModal({
                 required
                 value={form.guardian_name}
                 onChange={(e) =>
-                  setForm({ ...form, guardian_name: e.target.value })
+                  setForm({
+                    ...form,
+                    guardian_name: e.target.value.toUpperCase(),
+                  })
                 }
                 className={inputClass}
               />
