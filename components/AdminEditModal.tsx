@@ -49,6 +49,7 @@ export default function AdminEditModal({
     missing_psa: record?.missing_psa ?? false,
     missing_sf10: record?.missing_sf10 ?? false,
     promised_submission_date: record?.promised_submission_date ?? "",
+    section: record?.section ?? "To Be Assigned",
     status: (record?.status ?? "Pending") as EnrollmentStatus,
   }));
 
@@ -377,6 +378,20 @@ export default function AdminEditModal({
                 <option value="Enrolled">Enrolled</option>
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className={labelClass}>
+              SECTION (Leave &quot;To Be Assigned&quot; until master list is
+              complete)
+            </label>
+            <input
+              type="text"
+              value={form.section}
+              onChange={(e) => setForm({ ...form, section: e.target.value })}
+              placeholder="To Be Assigned"
+              className={inputClass}
+            />
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">

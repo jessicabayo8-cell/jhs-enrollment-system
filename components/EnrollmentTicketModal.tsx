@@ -195,6 +195,17 @@ export default function EnrollmentTicketModal({
 
                 <div className="sm:col-span-2">
                   <span className="block text-[11px] font-semibold uppercase text-slate-500">
+                    Section Assignment
+                  </span>
+                  <span className="font-semibold text-indigo-700">
+                    {record.section && record.section !== "To Be Assigned"
+                      ? record.section
+                      : "To Be Assigned (Pending finalization of master list)"}
+                  </span>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <span className="block text-[11px] font-semibold uppercase text-slate-500">
                     Address
                   </span>
                   <span className="text-slate-800">{fullAddress}</span>

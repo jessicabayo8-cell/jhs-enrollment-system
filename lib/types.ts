@@ -36,6 +36,7 @@ export interface EnrollmentRecord {
   drive_photo_url: string;
   drive_folder_id: string;
   assigned_tab: string;
+  section: string;
   school_year: string;
   status: EnrollmentStatus;
   email_status: string;

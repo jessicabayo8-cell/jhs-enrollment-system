@@ -85,6 +85,7 @@ function getDb(): DatabaseSync {
     ["drive_photo_url", "TEXT NOT NULL DEFAULT ''"],
     ["drive_folder_id", "TEXT NOT NULL DEFAULT ''"],
     ["assigned_tab", "TEXT NOT NULL DEFAULT ''"],
+    ["section", "TEXT NOT NULL DEFAULT 'To Be Assigned'"],
     ["school_year", "TEXT NOT NULL DEFAULT 'SY 2026-2027'"],
   ];
 
@@ -127,6 +128,7 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     drive_photo_url: String(row.drive_photo_url ?? ""),
     drive_folder_id: String(row.drive_folder_id ?? ""),
     assigned_tab: String(row.assigned_tab ?? ""),
+    section: String(row.section || "To Be Assigned"),
     school_year: String(row.school_year ?? "SY 2026-2027"),
     status: String(row.status) as EnrollmentStatus,
     email_status: String(row.email_status ?? "Queued"),
@@ -257,6 +259,7 @@ export function updateEnrollment(
       drive_photo_url: string;
       drive_folder_id: string;
       assigned_tab: string;
+      section: string;
       school_year: string;
     }
   >
@@ -337,6 +340,10 @@ export function updateEnrollment(
     drive_photo_url: updates.drive_photo_url ?? existing.drive_photo_url,
     drive_folder_id: updates.drive_folder_id ?? existing.drive_folder_id,
     assigned_tab: updates.assigned_tab ?? existing.assigned_tab,
+    section:
+      updates.section !== undefined
+        ? updates.section.trim() || "To Be Assigned"
+        : existing.section,
     school_year: updates.school_year ?? existing.school_year,
   };
 
@@ -348,7 +355,7 @@ export function updateEnrollment(
          grade_level = ?, student_type = ?, origin_school_type = ?,
          missing_psa = ?, missing_sf10 = ?, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
-         drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, school_year = ?,
+         drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, school_year = ?,
          updated_at = datetime('now')
      WHERE id = ?`
   ).run(
@@ -379,6 +386,7 @@ export function updateEnrollment(
     next.drive_photo_url,
     next.drive_folder_id,
     next.assigned_tab,
+    next.section,
     next.school_year,
     id
   );

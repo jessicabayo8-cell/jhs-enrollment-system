@@ -40,6 +40,8 @@ export default function SpreadsheetTabsPanel({
   const [savingUrl, setSavingUrl] = useState(false);
   const [showEasySetup, setShowEasySetup] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [sectionInput, setSectionInput] = useState("");
+  const [assigningSection, setAssigningSection] = useState(false);
 
   const loadTabs = useCallback(async () => {
     setLoading(true);
@@ -149,6 +151,46 @@ export default function SpreadsheetTabsPanel({
   };
 
   const activeTab = tabs.find((t) => t.tabName === selectedTabName) ?? tabs[0];
+
+  const handleAssignSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeTab) return;
+    setAssigningSection(true);
+    try {
+      const res = await fetch("/api/tabs/assign-section", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tabName: activeTab.tabName,
+          sectionName: sectionInput.trim() || "To Be Assigned",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Section Assignment Failed",
+          message: data.error || "Could not assign section.",
+        });
+        return;
+      }
+      toast({
+        type: "success",
+        title: "Section Assigned & Synced!",
+        message: `Assigned "${data.sectionName}" to ${data.updatedCount} student(s) in ${activeTab.tabName}.`,
+      });
+      setSectionInput("");
+      await loadTabs();
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to assign section.",
+      });
+    } finally {
+      setAssigningSection(false);
+    }
+  };
 
   const handleDownloadTabCsv = (tab: SpreadsheetTabGroup) => {
     const escapeCsv = (val: string) => {
@@ -412,6 +454,25 @@ export default function SpreadsheetTabsPanel({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <form
+                    onSubmit={handleAssignSection}
+                    className="flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={sectionInput}
+                      onChange={(e) => setSectionInput(e.target.value)}
+                      placeholder="Assign Section (e.g. Mabini)"
+                      className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={assigningSection}
+                      className="rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 disabled:opacity-60"
+                    >
+                      {assigningSection ? "Saving..." : "Assign"}
+                    </button>
+                  </form>
                   <a
                     href={`/api/tabs/roster?tab=${encodeURIComponent(
                       activeTab.tabName
@@ -449,6 +510,7 @@ export default function SpreadsheetTabsPanel({
                       <th className="px-3 py-2.5">GUARDIAN&apos;S NAME</th>
                       <th className="px-3 py-2.5">CONTACT #</th>
                       <th className="px-3 py-2.5">GRADE / ORIGIN</th>
+                      <th className="px-3 py-2.5">SECTION</th>
                       <th className="px-3 py-2.5">DRIVE PHOTO</th>
                     </tr>
                   </thead>
@@ -507,6 +569,17 @@ export default function SpreadsheetTabsPanel({
                               {s.origin_school_type}
                             </span>
                           )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              s.section && s.section !== "To Be Assigned"
+                                ? "bg-indigo-100 text-indigo-800"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {s.section || "To Be Assigned"}
+                          </span>
                         </td>
                         <td className="px-3 py-2">
                           {s.drive_photo_url ? (

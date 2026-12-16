@@ -70,6 +70,11 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
         <tr><td style="padding:8px 0;color:#64748b;">Student Name</td><td style="padding:8px 0;font-weight:700;">${fullName}</td></tr>
         <tr><td style="padding:8px 0;color:#64748b;">LRN</td><td style="padding:8px 0;font-family:monospace;">${record.lrn}</td></tr>
         <tr><td style="padding:8px 0;color:#64748b;">Grade Level &amp; Enrollee Type</td><td style="padding:8px 0;">${record.grade_level} (${enrolleeTypeLabel})</td></tr>
+        <tr><td style="padding:8px 0;color:#64748b;">Section</td><td style="padding:8px 0;">${
+          record.section && record.section !== "To Be Assigned"
+            ? record.section
+            : "To Be Assigned (once master list is complete)"
+        }</td></tr>
       </table>
 
       ${requirementsHtml}

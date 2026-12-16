@@ -192,11 +192,6 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
     setForm((prev) => ({
       ...prev,
       student_type: type,
-      // If switching to Incoming Grade 7, keep origin_school_type optional; if Transferee, keep selection
-      missing_psa: type === "Transferee" ? prev.missing_psa : false,
-      missing_sf10: type === "Transferee" ? prev.missing_sf10 : false,
-      promised_submission_date:
-        type === "Transferee" ? prev.promised_submission_date : "",
     }));
   };
 
@@ -719,71 +714,70 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
               </div>
             </div>
 
-            {/* Missing Documents Section for Transferees */}
-            {form.student_type === "Transferee" && (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 p-4">
-                <div className="mb-3 flex items-center gap-2">
-                  <FileWarning className="h-4 w-4 text-amber-700" />
-                  <h3 className="text-sm font-bold text-amber-900">
-                    Transferee Missing Documents (if any)
-                  </h3>
-                </div>
-                <p className="mb-3 text-xs text-amber-800">
-                  Check any document not yet available today and select the
-                  promised submission date.
-                </p>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={form.missing_psa}
-                      onChange={(e) =>
-                        updateField("missing_psa", e.target.checked)
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                    />
-                    <span>Missing PSA Birth Certificate</span>
-                  </label>
-
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
-                    <input
-                      type="checkbox"
-                      checked={form.missing_sf10}
-                      onChange={(e) =>
-                        updateField("missing_sf10", e.target.checked)
-                      }
-                      className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
-                    />
-                    <span>Missing SF10 (Permanent Record)</span>
-                  </label>
-                </div>
-
-                {(form.missing_psa || form.missing_sf10) && (
-                  <div className="mt-3">
-                    <label
-                      className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-900"
-                      htmlFor="promised_submission_date"
-                    >
-                      <Calendar className="h-3.5 w-3.5" />
-                      Promised Submission Date{" "}
-                      <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="promised_submission_date"
-                      type="date"
-                      required
-                      min={new Date().toISOString().split("T")[0]}
-                      value={form.promised_submission_date}
-                      onChange={(e) =>
-                        updateField("promised_submission_date", e.target.value)
-                      }
-                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20 sm:max-w-xs"
-                    />
-                  </div>
-                )}
+            {/* Missing Documents Section (Applicable to Grade 7 & Transferees) */}
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 p-4">
+              <div className="mb-2 flex items-center gap-2">
+                <FileWarning className="h-4 w-4 text-amber-700" />
+                <h3 className="text-sm font-bold text-amber-900">
+                  Missing Requirements (Applicable to Grade 7 &amp; Transferees)
+                </h3>
               </div>
-            )}
+              <p className="mb-3 text-xs text-amber-800">
+                If PSA Birth Certificate or SF10 is not yet available today,
+                check the missing item(s) and select your promised submission
+                date. A Kasunduan (.docx) will be generated automatically.
+              </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={form.missing_psa}
+                    onChange={(e) =>
+                      updateField("missing_psa", e.target.checked)
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Missing PSA Birth Certificate</span>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={form.missing_sf10}
+                    onChange={(e) =>
+                      updateField("missing_sf10", e.target.checked)
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Missing SF10 (Permanent Record)</span>
+                </label>
+              </div>
+
+              {(form.missing_psa || form.missing_sf10) && (
+                <div className="mt-3">
+                  <label
+                    className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-900"
+                    htmlFor="promised_submission_date"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Promised Submission Date{" "}
+                    <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="promised_submission_date"
+                    type="date"
+                    required
+                    min={new Date().toISOString().split("T")[0]}
+                    value={form.promised_submission_date}
+                    onChange={(e) =>
+                      updateField("promised_submission_date", e.target.value)
+                    }
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20 sm:max-w-xs"
+                  />
+                </div>
+              )}
+            </div>
           </section>
         </div>
 

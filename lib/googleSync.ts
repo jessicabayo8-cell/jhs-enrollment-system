@@ -242,6 +242,7 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
               : "Pending",
           drive_photo_url: row["DRIVE PHOTO LINK"] || "",
           assigned_tab: row["ASSIGNED TAB"] || "",
+          section: row["SECTION"] || "To Be Assigned",
         });
         restored++;
       } catch {
