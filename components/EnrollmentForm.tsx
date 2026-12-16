@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -9,6 +9,7 @@ import {
   Loader2,
   Mail,
   MapPin,
+  QrCode,
   School,
   Send,
   User,
@@ -59,8 +60,49 @@ const INITIAL_FORM: EnrollmentFormPayload = {
 export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const { toast } = useFeedback();
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_FORM);
+  const [qrPrefilled, setQrPrefilled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("qr") !== "1") return;
+
+    const updates: Partial<EnrollmentFormPayload> = {};
+    const lrn = params.get("lrn")?.replace(/\D/g, "");
+    if (lrn) updates.lrn = lrn;
+    const last = params.get("last_name");
+    if (last) updates.last_name = last;
+    const first = params.get("first_name");
+    if (first) updates.first_name = first;
+    const grade = params.get("grade_level") as GradeLevel | null;
+    if (
+      grade &&
+      ["Grade 7", "Grade 8", "Grade 9", "Grade 10"].includes(grade)
+    ) {
+      updates.grade_level = grade;
+    }
+    const type = params.get("student_type") as StudentType | null;
+    if (type && ["Incoming Grade 7", "Transferee"].includes(type)) {
+      updates.student_type = type;
+    }
+    const origin = params.get("origin_school_type") as OriginSchoolType | null;
+    if (origin && ["Public School", "Private School"].includes(origin)) {
+      updates.origin_school_type = origin;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      setForm((prev) => ({ ...prev, ...updates }));
+      setQrPrefilled(true);
+      toast({
+        type: "info",
+        title: "QR Details Loaded",
+        message:
+          "Please complete the remaining fields and attach your ID photo.",
+      });
+    }
+  }, [toast]);
 
   const updateField = <K extends keyof EnrollmentFormPayload>(
     key: K,
@@ -155,12 +197,23 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   };
 
   const inputClass =
-    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
+    "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 lg:py-3 text-sm lg:text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
   const labelClass =
-    "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700";
+    "mb-1.5 block text-xs lg:text-sm font-bold uppercase tracking-wide text-slate-700";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {qrPrefilled && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/95 p-4 text-sm lg:text-base text-blue-900 shadow-xs">
+          <QrCode className="h-5 w-5 shrink-0 text-blue-700" />
+          <span>
+            <strong>Enrollment QR Scanned:</strong> Pre-filled details have
+            been loaded. Please complete the remaining fields and capture your
+            School ID photo.
+          </span>
+        </div>
+      )}
+
       {error && (
         <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
@@ -175,7 +228,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
             <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
               <User className="h-5 w-5 text-blue-700" />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
                 Learner Personal Information
               </h2>
             </div>
@@ -313,7 +366,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
             <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
               <MapPin className="h-5 w-5 text-blue-700" />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
                 Residential Address
               </h2>
             </div>
@@ -383,7 +436,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
             <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
               <Users className="h-5 w-5 text-blue-700" />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
                 Parent / Guardian Contact &amp; Ticket Delivery
               </h2>
             </div>
@@ -451,7 +504,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
             <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
               <School className="h-5 w-5 text-blue-700" />
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
                 Enrollment Classification &amp; Requirements
               </h2>
             </div>

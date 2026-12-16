@@ -249,56 +249,137 @@ export function getEnrollmentById(id: number): EnrollmentRecord | null {
 
 export function updateEnrollment(
   id: number,
-  updates: Partial<{
-    status: EnrollmentStatus;
-    missing_psa: boolean;
-    missing_sf10: boolean;
-    promised_submission_date: string;
-    email_status: string;
-    drive_photo_id: string;
-    drive_photo_url: string;
-    drive_folder_id: string;
-    assigned_tab: string;
-    school_year: string;
-  }>
+  updates: Partial<
+    EnrollmentFormPayload & {
+      status: EnrollmentStatus;
+      email_status: string;
+      drive_photo_id: string;
+      drive_photo_url: string;
+      drive_folder_id: string;
+      assigned_tab: string;
+      school_year: string;
+    }
+  >
 ): EnrollmentRecord | null {
   const db = getDb();
   const existing = getEnrollmentById(id);
   if (!existing) return null;
 
-  const nextStatus = updates.status ?? existing.status;
-  const nextMissingPsa =
-    updates.missing_psa !== undefined ? updates.missing_psa : existing.missing_psa;
-  const nextMissingSf10 =
-    updates.missing_sf10 !== undefined ? updates.missing_sf10 : existing.missing_sf10;
-  const nextPromisedDate =
-    updates.promised_submission_date !== undefined
-      ? updates.promised_submission_date
-      : existing.promised_submission_date;
-  const nextEmailStatus = updates.email_status ?? existing.email_status;
-  const nextDrivePhotoId = updates.drive_photo_id ?? existing.drive_photo_id;
-  const nextDrivePhotoUrl = updates.drive_photo_url ?? existing.drive_photo_url;
-  const nextDriveFolderId = updates.drive_folder_id ?? existing.drive_folder_id;
-  const nextAssignedTab = updates.assigned_tab ?? existing.assigned_tab;
-  const nextSchoolYear = updates.school_year ?? existing.school_year;
+  const next = {
+    last_name:
+      updates.last_name !== undefined
+        ? updates.last_name.trim().toUpperCase()
+        : existing.last_name,
+    first_name:
+      updates.first_name !== undefined
+        ? updates.first_name.trim().toUpperCase()
+        : existing.first_name,
+    middle_name:
+      updates.middle_name !== undefined
+        ? updates.middle_name.trim().toUpperCase()
+        : existing.middle_name,
+    extension:
+      updates.extension !== undefined
+        ? updates.extension.trim().toUpperCase()
+        : existing.extension,
+    sex: updates.sex ?? existing.sex,
+    lrn: updates.lrn !== undefined ? updates.lrn.trim() : existing.lrn,
+    birthdate: updates.birthdate ?? existing.birthdate,
+    house_number:
+      updates.house_number !== undefined
+        ? updates.house_number.trim()
+        : existing.house_number,
+    street:
+      updates.street !== undefined ? updates.street.trim() : existing.street,
+    barangay:
+      updates.barangay !== undefined
+        ? updates.barangay.trim()
+        : existing.barangay,
+    city_address:
+      updates.city_address !== undefined
+        ? updates.city_address.trim()
+        : existing.city_address,
+    guardian_name:
+      updates.guardian_name !== undefined
+        ? updates.guardian_name.trim()
+        : existing.guardian_name,
+    guardian_contact:
+      updates.guardian_contact !== undefined
+        ? updates.guardian_contact.trim()
+        : existing.guardian_contact,
+    guardian_email:
+      updates.guardian_email !== undefined
+        ? updates.guardian_email.trim().toLowerCase()
+        : existing.guardian_email,
+    grade_level: updates.grade_level ?? existing.grade_level,
+    student_type: updates.student_type ?? existing.student_type,
+    origin_school_type:
+      updates.origin_school_type !== undefined
+        ? updates.origin_school_type
+        : existing.origin_school_type,
+    missing_psa:
+      updates.missing_psa !== undefined
+        ? updates.missing_psa
+        : existing.missing_psa,
+    missing_sf10:
+      updates.missing_sf10 !== undefined
+        ? updates.missing_sf10
+        : existing.missing_sf10,
+    promised_submission_date:
+      updates.promised_submission_date !== undefined
+        ? updates.promised_submission_date
+        : existing.promised_submission_date,
+    id_photo:
+      updates.id_photo !== undefined ? updates.id_photo : existing.id_photo,
+    status: updates.status ?? existing.status,
+    email_status: updates.email_status ?? existing.email_status,
+    drive_photo_id: updates.drive_photo_id ?? existing.drive_photo_id,
+    drive_photo_url: updates.drive_photo_url ?? existing.drive_photo_url,
+    drive_folder_id: updates.drive_folder_id ?? existing.drive_folder_id,
+    assigned_tab: updates.assigned_tab ?? existing.assigned_tab,
+    school_year: updates.school_year ?? existing.school_year,
+  };
 
   db.prepare(
     `UPDATE enrollments
-     SET status = ?, missing_psa = ?, missing_sf10 = ?, promised_submission_date = ?, email_status = ?,
+     SET last_name = ?, first_name = ?, middle_name = ?, extension = ?, sex = ?, lrn = ?,
+         birthdate = ?, house_number = ?, street = ?, barangay = ?, city_address = ?,
+         guardian_name = ?, guardian_contact = ?, guardian_email = ?,
+         grade_level = ?, student_type = ?, origin_school_type = ?,
+         missing_psa = ?, missing_sf10 = ?, promised_submission_date = ?, id_photo = ?,
+         status = ?, email_status = ?,
          drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, school_year = ?,
          updated_at = datetime('now')
      WHERE id = ?`
   ).run(
-    nextStatus,
-    nextMissingPsa ? 1 : 0,
-    nextMissingSf10 ? 1 : 0,
-    nextPromisedDate,
-    nextEmailStatus,
-    nextDrivePhotoId,
-    nextDrivePhotoUrl,
-    nextDriveFolderId,
-    nextAssignedTab,
-    nextSchoolYear,
+    next.last_name,
+    next.first_name,
+    next.middle_name,
+    next.extension,
+    next.sex,
+    next.lrn,
+    next.birthdate,
+    next.house_number,
+    next.street,
+    next.barangay,
+    next.city_address,
+    next.guardian_name,
+    next.guardian_contact,
+    next.guardian_email,
+    next.grade_level,
+    next.student_type,
+    next.origin_school_type,
+    next.missing_psa ? 1 : 0,
+    next.missing_sf10 ? 1 : 0,
+    next.promised_submission_date,
+    next.id_photo,
+    next.status,
+    next.email_status,
+    next.drive_photo_id,
+    next.drive_photo_url,
+    next.drive_folder_id,
+    next.assigned_tab,
+    next.school_year,
     id
   );
 

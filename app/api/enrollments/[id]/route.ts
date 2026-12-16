@@ -6,7 +6,7 @@ import {
   updateEnrollment,
 } from "@/lib/db";
 import { syncEnrollmentDriveAndSheets } from "@/lib/googleSync";
-import type { EnrollmentStatus } from "@/lib/types";
+import type { EnrollmentFormPayload, EnrollmentStatus } from "@/lib/types";
 
 export async function GET(
   _request: NextRequest,
@@ -45,12 +45,20 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
     }
 
-    const body = (await request.json()) as Partial<{
-      status: EnrollmentStatus;
-      missing_psa: boolean;
-      missing_sf10: boolean;
-      promised_submission_date: string;
-    }>;
+    const body = (await request.json()) as Partial<
+      EnrollmentFormPayload & { status: EnrollmentStatus }
+    >;
+
+    if (body.lrn !== undefined) {
+      const cleanLrn = String(body.lrn).replace(/\D/g, "");
+      if (cleanLrn.length !== 12) {
+        return NextResponse.json(
+          { error: "LRN must be a valid 12-digit Learner Reference Number." },
+          { status: 400 }
+        );
+      }
+      body.lrn = cleanLrn;
+    }
 
     const updated = updateEnrollment(numericId, body);
     if (!updated) {
@@ -65,6 +73,13 @@ export async function PATCH(
 
     return NextResponse.json({ enrollment: getEnrollmentById(numericId) ?? updated });
   } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    if (msg.toLowerCase().includes("unique") && msg.toLowerCase().includes("lrn")) {
+      return NextResponse.json(
+        { error: "Another student is already using this 12-digit LRN." },
+        { status: 409 }
+      );
+    }
     console.error("PATCH /api/enrollments/[id] error:", error);
     return NextResponse.json(
       { error: "Failed to update enrollment." },

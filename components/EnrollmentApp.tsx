@@ -66,32 +66,32 @@ function EnrollmentAppShell() {
 
   return (
     <div className="relative min-h-screen text-slate-900">
-      {/* Visible Yet Soft School Background Image + Balanced Scrim */}
+      {/* Very Subtle School Background Image + High-Clarity Light Scrim */}
       <div
-        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat print:hidden"
+        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat opacity-45 print:hidden"
         style={{ backgroundImage: "url('/assets/school-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-0 -z-10 bg-gradient-to-b from-slate-900/45 via-slate-900/30 to-slate-950/55 backdrop-blur-[1.5px] print:hidden"
+        className="fixed inset-0 -z-10 bg-slate-50/82 backdrop-blur-[4px] print:hidden"
         aria-hidden="true"
       />
 
       {/* Responsive Header */}
-      <header className="sticky top-0 z-30 border-b border-white/40 bg-white/92 shadow-sm backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-md print:hidden">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10">
+          <div className="flex items-center gap-3.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/assets/school-logo.png"
               alt="School Logo"
-              className="h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs sm:h-12 sm:w-12"
+              className="h-12 w-12 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs lg:h-14 lg:w-14"
             />
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700 lg:text-sm">
                 Junior High School • Grades 7–10
               </p>
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">
                 Student Enrollment System
               </h1>
             </div>
@@ -166,7 +166,7 @@ function EnrollmentAppShell() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         {activeTab === "form" ? (
           <EnrollmentForm onSubmitted={handleSubmitted} />
         ) : checkingAuth ? (
