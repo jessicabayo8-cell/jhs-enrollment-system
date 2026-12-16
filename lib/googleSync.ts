@@ -15,7 +15,11 @@ import {
 import type { DriveSyncSummary, EnrollmentRecord } from "./types";
 
 const SCHOOL_YEAR = process.env.SCHOOL_YEAR || "SY 2026-2027";
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR =
+  process.env.DATA_DIR ||
+  (process.env.VERCEL
+    ? "/tmp/jhs-enrollment-data"
+    : path.join(process.cwd(), "data"));
 const SYNC_STATE_PATH = path.join(DATA_DIR, "google-sync-state.json");
 const LOCAL_DRIVE_ROOT = path.join(DATA_DIR, "drive-mirror", SCHOOL_YEAR);
 

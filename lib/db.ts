@@ -12,7 +12,11 @@ import type {
   StudentType,
 } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR =
+  process.env.DATA_DIR ||
+  (process.env.VERCEL
+    ? "/tmp/jhs-enrollment-data"
+    : path.join(process.cwd(), "data"));
 const DB_PATH = path.join(DATA_DIR, "enrollment.db");
 
 let dbInstance: DatabaseSync | null = null;
