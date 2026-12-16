@@ -12,9 +12,11 @@ import EnrollmentForm from "./EnrollmentForm";
 import RegistrarDashboard from "./RegistrarDashboard";
 import EnrollmentTicketModal from "./EnrollmentTicketModal";
 import AdminLoginScreen from "./AdminLoginScreen";
+import { FeedbackProvider, useFeedback } from "./FeedbackProvider";
 import type { EnrollmentRecord } from "@/lib/types";
 
-export default function EnrollmentApp() {
+function EnrollmentAppShell() {
+  const { toast } = useFeedback();
   const [activeTab, setActiveTab] = useState<"form" | "admin">("form");
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [ticketRecord, setTicketRecord] = useState<EnrollmentRecord | null>(
@@ -46,6 +48,11 @@ export default function EnrollmentApp() {
     await fetch("/api/auth/logout", { method: "POST" });
     setAdminUser(null);
     setActiveTab("form");
+    toast({
+      type: "info",
+      title: "Signed Out",
+      message: "You have logged out of the Admin Dashboard.",
+    });
   };
 
   const handleSubmitted = (
@@ -59,19 +66,19 @@ export default function EnrollmentApp() {
 
   return (
     <div className="relative min-h-screen text-slate-900">
-      {/* Subtle School Background Image + Soft Frosted Overlay */}
+      {/* Visible Yet Soft School Background Image + Balanced Scrim */}
       <div
         className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat print:hidden"
         style={{ backgroundImage: "url('/assets/school-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-0 -z-10 bg-slate-50/88 backdrop-blur-[3px] print:hidden"
+        className="fixed inset-0 -z-10 bg-gradient-to-b from-slate-900/45 via-slate-900/30 to-slate-950/55 backdrop-blur-[1.5px] print:hidden"
         aria-hidden="true"
       />
 
       {/* Responsive Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 shadow-xs backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-30 border-b border-white/40 bg-white/92 shadow-sm backdrop-blur-md print:hidden">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -92,7 +99,7 @@ export default function EnrollmentApp() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
             <nav
-              className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:flex sm:flex-none sm:items-center"
+              className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1 sm:flex sm:flex-none sm:items-center"
               aria-label="Primary Navigation"
             >
               <button
@@ -163,7 +170,7 @@ export default function EnrollmentApp() {
         {activeTab === "form" ? (
           <EnrollmentForm onSubmitted={handleSubmitted} />
         ) : checkingAuth ? (
-          <div className="py-16 text-center text-sm text-slate-500">
+          <div className="rounded-2xl bg-white/90 py-16 text-center text-sm font-medium text-slate-600 shadow-lg backdrop-blur-md">
             Checking administrator session...
           </div>
         ) : !adminUser ? (
@@ -172,6 +179,11 @@ export default function EnrollmentApp() {
               setAdminUser(user);
               setActiveTab("admin");
               setRefreshTrigger((n) => n + 1);
+              toast({
+                type: "success",
+                title: "Welcome, Administrator",
+                message: `Signed in as ${user.username}.`,
+              });
             }}
             onBackToForm={() => setActiveTab("form")}
           />
@@ -197,5 +209,13 @@ export default function EnrollmentApp() {
         }}
       />
     </div>
+  );
+}
+
+export default function EnrollmentApp() {
+  return (
+    <FeedbackProvider>
+      <EnrollmentAppShell />
+    </FeedbackProvider>
   );
 }

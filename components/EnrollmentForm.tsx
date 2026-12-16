@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import IdPhotoCapture from "./IdPhotoCapture";
+import { useFeedback } from "./FeedbackProvider";
 import type {
   EnrollmentFormPayload,
   EnrollmentRecord,
@@ -56,6 +57,7 @@ const INITIAL_FORM: EnrollmentFormPayload = {
 };
 
 export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
+  const { toast } = useFeedback();
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,14 +87,17 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
 
     const cleanLrn = form.lrn.replace(/\D/g, "");
     if (cleanLrn.length !== 12) {
-      setError("LRN must be exactly 12 digits.");
+      const msg = "LRN must be exactly 12 digits.";
+      setError(msg);
+      toast({ type: "warning", title: "Check LRN", message: msg });
       return;
     }
 
     if (form.student_type === "Transferee" && !form.origin_school_type) {
-      setError(
-        "Please select Public School or Private School of origin for transferees."
-      );
+      const msg =
+        "Please select Public School or Private School of origin for transferees.";
+      setError(msg);
+      toast({ type: "warning", title: "Origin School Required", message: msg });
       return;
     }
 
@@ -100,9 +105,14 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
       (form.missing_psa || form.missing_sf10) &&
       !form.promised_submission_date
     ) {
-      setError(
-        "Please select a Promised Submission Date for the missing document(s)."
-      );
+      const msg =
+        "Please select a Promised Submission Date for the missing document(s).";
+      setError(msg);
+      toast({
+        type: "warning",
+        title: "Promised Date Required",
+        message: msg,
+      });
       return;
     }
 
@@ -116,14 +126,29 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to submit enrollment.");
+        const msg = data.error || "Failed to submit enrollment.";
+        setError(msg);
+        toast({ type: "error", title: "Submission Failed", message: msg });
         return;
       }
 
       setForm(INITIAL_FORM);
+      const hasMissing = Boolean(
+        data.enrollment?.missing_psa || data.enrollment?.missing_sf10
+      );
+      toast({
+        type: "success",
+        title: "Saved Successfully!",
+        message: hasMissing
+          ? `Ticket ${data.enrollment.ticket_code} created with Kasunduan (.docx) ready.`
+          : `Enrollment Ticket ${data.enrollment.ticket_code} created.`,
+      });
       onSubmitted(data.enrollment, data.emailResult);
     } catch {
-      setError("Network error while submitting enrollment. Please try again.");
+      const msg =
+        "Network error while submitting enrollment. Please try again.";
+      setError(msg);
+      toast({ type: "error", title: "Network Error", message: msg });
     } finally {
       setSubmitting(false);
     }

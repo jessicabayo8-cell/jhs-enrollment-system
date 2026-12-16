@@ -18,6 +18,7 @@ import {
   enrollmentToSpreadsheetRow,
   EXACT_SPREADSHEET_HEADERS,
 } from "@/lib/grouping";
+import { useFeedback } from "./FeedbackProvider";
 import type { DriveSyncSummary, SpreadsheetTabGroup } from "@/lib/types";
 
 interface SpreadsheetTabsPanelProps {
@@ -27,6 +28,7 @@ interface SpreadsheetTabsPanelProps {
 export default function SpreadsheetTabsPanel({
   refreshTrigger,
 }: SpreadsheetTabsPanelProps) {
+  const { toast } = useFeedback();
   const [tabs, setTabs] = useState<SpreadsheetTabGroup[]>([]);
   const [lastSync, setLastSync] = useState<DriveSyncSummary | null>(null);
   const [selectedTabName, setSelectedTabName] = useState<string>("");
@@ -80,7 +82,9 @@ export default function SpreadsheetTabsPanel({
       const res = await fetch("/api/tabs", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setSyncError(data.error || "Sync failed.");
+        const err = data.error || "Sync failed.";
+        setSyncError(err);
+        toast({ type: "error", title: "Sync Failed", message: err });
         return;
       }
       const loadedTabs: SpreadsheetTabGroup[] = data.tabs ?? [];
@@ -92,8 +96,17 @@ export default function SpreadsheetTabsPanel({
       ) {
         setSelectedTabName(loadedTabs[0].tabName);
       }
+      toast({
+        type: "success",
+        title: "Drive & Tabs Synced!",
+        message:
+          data.syncSummary?.message ||
+          "60-student tabs and Drive files updated.",
+      });
     } catch {
-      setSyncError("Network error while syncing Drive and Spreadsheet tabs.");
+      const err = "Network error while syncing Drive and Spreadsheet tabs.";
+      setSyncError(err);
+      toast({ type: "error", title: "Sync Error", message: err });
     } finally {
       setSyncing(false);
     }
@@ -127,6 +140,11 @@ export default function SpreadsheetTabsPanel({
     const code = `function doPost(e){try{var d=JSON.parse(e.postData.contents),sy=d.schoolYear||"SY 2026-2027",rn=sy+" JHS Enrollment",rf=getOrCreateFolder(DriveApp.getRootFolder(),rn),pu=0,du=0,pl={};(d.files||[]).forEach(function(f){var tf=rf;(f.folderPath||"").split("/").forEach(function(p){if(p)tf=getOrCreateFolder(tf,p)});var b=Utilities.newBlob(Utilities.base64Decode(f.base64),f.mimeType,f.filename),df=upsertFile(tf,f.filename,b);if(f.kind==="photo"){pu++;pl[f.recordId]=df.getUrl()}else{du++}});var ss=getOrCreateSpreadsheet(rf,sy+" JHS Master Enrollment");(d.tabs||[]).forEach(function(t){var s=ss.getSheetByName(t.tabName)||ss.insertSheet(t.tabName);s.clearContents();if(t.rows&&t.rows.length>0)s.getRange(1,1,t.rows.length,t.rows[0].length).setValues(t.rows)});var ds=ss.getSheetByName("Sheet1");if(ds&&ss.getSheets().length>1&&ds.getLastRow()===0)ss.deleteSheet(ds);return ContentService.createTextOutput(JSON.stringify({ok:true,rootFolderId:rf.getId(),rootFolderUrl:rf.getUrl(),spreadsheetId:ss.getId(),spreadsheetUrl:ss.getUrl(),photosUploaded:pu,docsUploaded:du,photoLinks:pl})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function getOrCreateFolder(p,n){var i=p.getFoldersByName(n);return i.hasNext()?i.next():p.createFolder(n)}function upsertFile(f,n,b){var i=f.getFilesByName(n);while(i.hasNext())i.next().setTrashed(true);return f.createFile(b)}function getOrCreateSpreadsheet(f,n){var i=f.getFilesByName(n);if(i.hasNext())return SpreadsheetApp.openById(i.next().getId());var ss=SpreadsheetApp.create(n);DriveApp.getFileById(ss.getId()).moveTo(f);return ss}`;
     await navigator.clipboard.writeText(code);
     setCopiedCode(true);
+    toast({
+      type: "info",
+      title: "Script Code Copied",
+      message: "Paste it into script.google.com and click Deploy.",
+    });
     setTimeout(() => setCopiedCode(false), 2500);
   };
 

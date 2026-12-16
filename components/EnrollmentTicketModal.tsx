@@ -11,6 +11,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { useFeedback } from "./FeedbackProvider";
 import type { EnrollmentRecord } from "@/lib/types";
 
 interface EnrollmentTicketModalProps {
@@ -26,6 +27,7 @@ export default function EnrollmentTicketModal({
   onClose,
   onRecordUpdated,
 }: EnrollmentTicketModalProps) {
+  const { toast } = useFeedback();
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(
     emailDetail ?? null
@@ -61,12 +63,27 @@ export default function EnrollmentTicketModal({
       const data = await res.json();
       if (res.ok && data.enrollment) {
         onRecordUpdated?.(data.enrollment);
-        setResendMessage(data.emailResult?.detail || "Ticket email processed.");
+        const msg = data.emailResult?.detail || "Ticket email processed.";
+        setResendMessage(msg);
+        toast({
+          type: data.emailResult?.sent ? "success" : "info",
+          title: data.emailResult?.sent
+            ? "Email Ticket Sent!"
+            : "Ticket Processed",
+          message: msg,
+        });
       } else {
-        setResendMessage(data.error || "Failed to resend ticket.");
+        const err = data.error || "Failed to resend ticket.";
+        setResendMessage(err);
+        toast({ type: "error", title: "Email Error", message: err });
       }
     } catch {
       setResendMessage("Network error while resending ticket.");
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Could not reach server to resend email.",
+      });
     } finally {
       setResending(false);
     }

@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
+import { useFeedback } from "./FeedbackProvider";
 import type {
   DriveSyncSummary,
   EnrollmentRecord,
@@ -34,6 +35,7 @@ export default function RegistrarDashboard({
   refreshTrigger,
   onViewTicket,
 }: RegistrarDashboardProps) {
+  const { toast, confirm } = useFeedback();
   const [records, setRecords] = useState<EnrollmentRecord[]>([]);
   const [stats, setStats] = useState<EnrollmentStats | null>(null);
   const [tabsSummary, setTabsSummary] = useState<SpreadsheetTabGroup[]>([]);
@@ -97,7 +99,18 @@ export default function RegistrarDashboard({
       body: JSON.stringify({ status }),
     });
     if (res.ok) {
+      toast({
+        type: "success",
+        title: "Status Updated",
+        message: `Learner marked as ${status}.`,
+      });
       fetchDashboard();
+    } else {
+      toast({
+        type: "error",
+        title: "Update Failed",
+        message: "Could not update enrollment status.",
+      });
     }
   };
 
@@ -105,21 +118,60 @@ export default function RegistrarDashboard({
     record: EnrollmentRecord,
     field: "missing_psa" | "missing_sf10"
   ) => {
+    const docLabel =
+      field === "missing_psa" ? "PSA Birth Certificate" : "SF10 Record";
+    const ok = await confirm({
+      title: `Mark ${docLabel} as Submitted?`,
+      message: `Confirm that ${record.last_name}, ${record.first_name} has submitted their ${docLabel}.`,
+      confirmLabel: "Mark Submitted",
+      tone: "primary",
+    });
+    if (!ok) return;
+
     const res = await fetch(`/api/enrollments/${record.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ [field]: false }),
     });
     if (res.ok) {
+      toast({
+        type: "success",
+        title: "Document Verified",
+        message: `${docLabel} marked as submitted.`,
+      });
       fetchDashboard();
+    } else {
+      toast({
+        type: "error",
+        title: "Update Failed",
+        message: `Failed to update ${docLabel}.`,
+      });
     }
   };
 
   const handleDelete = async (id: number, name: string) => {
-    if (!window.confirm(`Delete enrollment record for ${name}?`)) return;
+    const ok = await confirm({
+      title: "Delete Enrollment Record?",
+      message: `Are you sure you want to permanently delete ${name}? This will also re-sort the 60-student batch tabs.`,
+      confirmLabel: "Delete Record",
+      tone: "danger",
+    });
+    if (!ok) return;
+
     const res = await fetch(`/api/enrollments/${id}`, { method: "DELETE" });
     if (res.ok) {
+      toast({
+        type: "success",
+        title: "Deleted Successfully!",
+        message: `Removed ${name} and re-balanced batch tabs.`,
+      });
       fetchDashboard();
+    } else {
+      toast({
+        type: "error",
+        title: "Delete Failed",
+        message: "Could not delete enrollment record.",
+      });
     }
   };
 
@@ -194,6 +246,11 @@ export default function RegistrarDashboard({
     a.download = `jhs-enrollments-${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    toast({
+      type: "success",
+      title: "CSV Exported",
+      message: `Exported ${records.length} enrollment record(s).`,
+    });
   };
 
   return (
