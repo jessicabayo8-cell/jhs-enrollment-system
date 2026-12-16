@@ -90,6 +90,57 @@ function doPost(e) {
   }
 }
 
+function doGet(e) {
+  try {
+    var schoolYear = (e && e.parameter && e.parameter.schoolYear) || "SY 2026-2027";
+    var rootName = schoolYear + " JHS Enrollment";
+    var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
+    if (!rootIt.hasNext()) {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, records: [] })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+    var rootFolder = rootIt.next();
+    var sheetName = schoolYear + " JHS Master Enrollment";
+    var ssIt = rootFolder.getFilesByName(sheetName);
+    if (!ssIt.hasNext()) {
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, records: [] })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+    var ss = SpreadsheetApp.openById(ssIt.next().getId());
+    var sheets = ss.getSheets();
+    var seenLrn = {};
+    var records = [];
+
+    for (var s = 0; s < sheets.length; s++) {
+      var values = sheets[s].getDataRange().getValues();
+      if (values.length < 2) continue;
+      var headers = values[0];
+      for (var r = 1; r < values.length; r++) {
+        var row = values[r];
+        var obj = {};
+        for (var c = 0; c < headers.length; c++) {
+          obj[String(headers[c])] = row[c] !== undefined ? String(row[c]) : "";
+        }
+        var lrn = obj["LRN"] || "";
+        if (lrn && !seenLrn[lrn]) {
+          seenLrn[lrn] = true;
+          records.push(obj);
+        }
+      }
+    }
+
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: true, records: records })
+    ).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(
+      JSON.stringify({ ok: false, error: String(err) })
+    ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
 function getOrCreateFolder(parent, name) {
   var it = parent.getFoldersByName(name);
   if (it.hasNext()) return it.next();

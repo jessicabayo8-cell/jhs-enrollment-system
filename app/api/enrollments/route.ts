@@ -6,7 +6,10 @@ import {
   updateEnrollment,
 } from "@/lib/db";
 import { sendEnrollmentTicketEmail } from "@/lib/mailer";
-import { syncEnrollmentDriveAndSheets } from "@/lib/googleSync";
+import {
+  restoreEnrollmentsIfEmpty,
+  syncEnrollmentDriveAndSheets,
+} from "@/lib/googleSync";
 import type { EnrollmentFormPayload } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -15,6 +18,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
+    await restoreEnrollmentsIfEmpty();
     const { searchParams } = new URL(request.url);
     const records = listEnrollments({
       search: searchParams.get("search") ?? undefined,

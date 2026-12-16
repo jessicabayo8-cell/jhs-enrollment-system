@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { connection } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { getEnrollmentStats } from "@/lib/db";
+import { restoreEnrollmentsIfEmpty } from "@/lib/googleSync";
 
 export async function GET() {
   await connection();
@@ -9,6 +10,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  await restoreEnrollmentsIfEmpty();
   try {
     const stats = getEnrollmentStats();
     return NextResponse.json({ stats });

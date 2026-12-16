@@ -5,6 +5,7 @@ import { listEnrollments } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import {
   getLastSyncState,
+  restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
 } from "@/lib/googleSync";
 
@@ -15,6 +16,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
+    await restoreEnrollmentsIfEmpty();
     const records = listEnrollments();
     const tabs = buildSpreadsheetTabGroups(records);
     const lastSync = getLastSyncState();

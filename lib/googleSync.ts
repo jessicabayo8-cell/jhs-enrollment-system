@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { google } from "googleapis";
-import { getAppSetting, listEnrollments, updateEnrollment } from "./db";
+import {
+  createEnrollment,
+  getAppSetting,
+  listEnrollments,
+  updateEnrollment,
+} from "./db";
 import {
   generateBatchRosterDocx,
   generateKasunduanDocx,
@@ -168,6 +173,85 @@ export function getLastSyncState(): DriveSyncSummary | null {
   const saved = readSavedState();
   if (!saved.syncedAt) return null;
   return saved as DriveSyncSummary;
+}
+
+/**
+ * Restores enrollment records from the Google Sheet in Google Drive when local SQLite is empty
+ * (e.g. after a Vercel serverless cold start).
+ */
+export async function restoreEnrollmentsIfEmpty(): Promise<number> {
+  const existing = listEnrollments();
+  if (existing.length > 0) return 0;
+
+  const appsScriptUrl = getAppsScriptUrl();
+  if (!appsScriptUrl) return 0;
+
+  try {
+    const res = await fetch(
+      `${appsScriptUrl}?schoolYear=${encodeURIComponent(SCHOOL_YEAR)}`,
+      { method: "GET", redirect: "follow" }
+    );
+    const data = (await res.json()) as {
+      ok?: boolean;
+      records?: Array<Record<string, string>>;
+    };
+    if (!data.ok || !Array.isArray(data.records)) return 0;
+
+    let restored = 0;
+    for (const row of data.records) {
+      const lrn = String(row["LRN"] || "").replace(/\D/g, "");
+      if (lrn.length !== 12) continue;
+      try {
+        const created = createEnrollment(
+          {
+            last_name: row["LAST NAME"] || "",
+            first_name: row["FIRST NAME"] || "",
+            middle_name: row["MIDDLE NAME"] || "",
+            extension: row["EXTENSION"] || "",
+            sex: row["SEX"] === "Female" ? "Female" : "Male",
+            lrn,
+            birthdate: row["BIRTHDATE"] || "",
+            house_number: row["HOUSE NUMBER"] || "",
+            street: row["STREET"] || "",
+            barangay: row["BARANGAY"] || "",
+            city_address: row["CITY ADDRESS"] || "",
+            guardian_name: row["GUARDIAN'S NAME"] || "",
+            guardian_contact: row["GUARDIAN'S CONTACT #"] || "",
+            guardian_email: row["GUARDIAN'S EMAIL"] || "restored@drive.local",
+            grade_level: (row["GRADE LEVEL"] || "Grade 7") as EnrollmentRecord["grade_level"],
+            student_type:
+              row["STUDENT TYPE"] === "Transferee"
+                ? "Transferee"
+                : "Incoming Grade 7",
+            origin_school_type:
+              row["ORIGIN SCHOOL"] === "Public School" ||
+              row["ORIGIN SCHOOL"] === "Private School"
+                ? row["ORIGIN SCHOOL"]
+                : "",
+            missing_psa: row["MISSING PSA"] === "YES",
+            missing_sf10: row["MISSING SF10"] === "YES",
+            promised_submission_date: row["PROMISED SUBMISSION DATE"] || "",
+            id_photo: "",
+          },
+          "Restored from Drive"
+        );
+        updateEnrollment(created.id, {
+          status:
+            row["STATUS"] === "Verified" || row["STATUS"] === "Enrolled"
+              ? row["STATUS"]
+              : "Pending",
+          drive_photo_url: row["DRIVE PHOTO LINK"] || "",
+          assigned_tab: row["ASSIGNED TAB"] || "",
+        });
+        restored++;
+      } catch {
+        // skip duplicate LRN
+      }
+    }
+    return restored;
+  } catch {
+    return 0;
+  }
 }
 
 /**
