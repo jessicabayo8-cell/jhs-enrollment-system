@@ -12,6 +12,28 @@
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
+
+    if (data.action === "send_email") {
+      var mailOpts = {
+        to: data.to,
+        subject: data.subject,
+        htmlBody: data.htmlBody,
+      };
+      if (data.attachmentBase64 && data.attachmentFilename) {
+        mailOpts.attachments = [
+          Utilities.newBlob(
+            Utilities.base64Decode(data.attachmentBase64),
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            data.attachmentFilename
+          ),
+        ];
+      }
+      MailApp.sendEmail(mailOpts);
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, sentTo: data.to })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var schoolYear = data.schoolYear || "SY 2026-2027";
     var rootName = schoolYear + " JHS Enrollment";
 
