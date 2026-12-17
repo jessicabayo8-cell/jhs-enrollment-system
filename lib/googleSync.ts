@@ -273,6 +273,13 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
       try {
         const created = createEnrollment(
           {
+            ticket_code: row["TICKET CODE"] || undefined,
+            status:
+              row["STATUS"] === "Temporarily Enrolled"
+                ? "Temporarily Enrolled"
+                : row["STATUS"] === "Pending"
+                ? "Pending"
+                : "Enrolled",
             last_name: row["LAST NAME"] || "",
             first_name: row["FIRST NAME"] || "",
             middle_name: row["MIDDLE NAME"] || "",
@@ -314,12 +321,6 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
           "Restored from Drive"
         );
         updateEnrollment(created.id, {
-          status:
-            row["STATUS"] === "Temporarily Enrolled"
-              ? "Temporarily Enrolled"
-              : row["STATUS"] === "Pending"
-              ? "Pending"
-              : "Enrolled",
           drive_photo_url: row["DRIVE PHOTO LINK"] || "",
           assigned_tab: row["ASSIGNED TAB"] || "",
           section: row["SECTION"] || "To Be Assigned",

@@ -7,6 +7,7 @@ import {
 } from "@/lib/db";
 import {
   deleteStudentFromDrive,
+  restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
 } from "@/lib/googleSync";
 import type { EnrollmentFormPayload, EnrollmentStatus } from "@/lib/types";
@@ -25,6 +26,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
   }
 
+  await restoreEnrollmentsIfEmpty();
   const record = getEnrollmentById(numericId);
   if (!record) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
@@ -48,6 +50,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
     }
 
+    await restoreEnrollmentsIfEmpty();
     const body = (await request.json()) as Partial<
       EnrollmentFormPayload & { status: EnrollmentStatus }
     >;
@@ -105,6 +108,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
   }
 
+  await restoreEnrollmentsIfEmpty();
   const existing = getEnrollmentById(numericId);
   if (!existing) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });

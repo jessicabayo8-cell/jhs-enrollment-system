@@ -166,17 +166,19 @@ export function generateTicketCode(): string {
 }
 
 export function createEnrollment(
-  payload: EnrollmentFormPayload,
+  payload: EnrollmentFormPayload & {
+    ticket_code?: string;
+    status?: EnrollmentStatus;
+  },
   emailStatus = "Queued"
 ): EnrollmentRecord {
   const db = getDb();
-  const ticketCode = generateTicketCode();
+  const ticketCode = payload.ticket_code?.trim() || generateTicketCode();
   const hasMissingDocs = Boolean(
     payload.missing_psa || payload.missing_sf9 || payload.missing_good_moral
   );
-  const initialStatus: EnrollmentStatus = hasMissingDocs
-    ? "Temporarily Enrolled"
-    : "Enrolled";
+  const initialStatus: EnrollmentStatus =
+    payload.status ?? (hasMissingDocs ? "Temporarily Enrolled" : "Enrolled");
 
   const stmt = db.prepare(`
     INSERT INTO enrollments (
@@ -268,9 +270,17 @@ export function listEnrollments(filters?: {
     clauses.push(`(missing_psa = 1 OR missing_sf9 = 1 OR missing_good_moral = 1)`);
   }
 
+  const orderSql = `ORDER BY CASE grade_level
+    WHEN 'Grade 7' THEN 1
+    WHEN 'Grade 8' THEN 2
+    WHEN 'Grade 9' THEN 3
+    WHEN 'Grade 10' THEN 4
+    ELSE 5
+  END, last_name ASC, first_name ASC`;
+
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
   const rows = db
-    .prepare(`SELECT * FROM enrollments ${whereSql} ORDER BY id DESC`)
+    .prepare(`SELECT * FROM enrollments ${whereSql} ${orderSql}`)
     .all(...params);
 
   return rows.map(mapRow);

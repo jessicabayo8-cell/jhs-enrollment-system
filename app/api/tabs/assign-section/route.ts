@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { listEnrollments, updateEnrollment } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
-import { syncEnrollmentDriveAndSheets } from "@/lib/googleSync";
+import {
+  restoreEnrollmentsIfEmpty,
+  syncEnrollmentDriveAndSheets,
+} from "@/lib/googleSync";
 
 export async function POST(request: NextRequest) {
   const session = await getAdminSession();
@@ -11,6 +14,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    await restoreEnrollmentsIfEmpty();
     const body = (await request.json()) as {
       tabName?: string;
       sectionName?: string;

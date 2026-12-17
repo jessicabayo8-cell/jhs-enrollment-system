@@ -5,8 +5,10 @@ import QRCode from "qrcode";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Copy,
   Download,
   ExternalLink,
@@ -83,8 +85,25 @@ export default function RegistrarDashboard({
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [missingDocsOnly, setMissingDocsOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const PAGE_SIZE = 25;
+  const [openGrades, setOpenGrades] = useState<Record<string, boolean>>({
+    "Grade 7": true,
+    "Grade 8": true,
+    "Grade 9": true,
+    "Grade 10": true,
+  });
+
+  const toggleGradeOpen = (grade: string) => {
+    setOpenGrades((prev) => ({ ...prev, [grade]: !prev[grade] }));
+  };
+
+  const setAllGradesOpen = (isOpen: boolean) => {
+    setOpenGrades({
+      "Grade 7": isOpen,
+      "Grade 8": isOpen,
+      "Grade 9": isOpen,
+      "Grade 10": isOpen,
+    });
+  };
 
   const handleCopyVerifyLink = async (
     record: EnrollmentRecord,
@@ -180,10 +199,6 @@ export default function RegistrarDashboard({
   }, [search, gradeFilter, typeFilter, statusFilter, missingDocsOnly]);
 
   useEffect(() => {
-    setPage(1);
-  }, [search, gradeFilter, typeFilter, statusFilter, missingDocsOnly]);
-
-  useEffect(() => {
     const timer = setTimeout(() => {
       fetchDashboard(false);
     }, 180);
@@ -211,12 +226,13 @@ export default function RegistrarDashboard({
     };
   }, [fetchDashboard, viewMode, editingRecord]);
 
-  const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pagedRecords = records.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
-  );
+  const gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const;
+  const groupedByGrade = gradeLevels
+    .map((grade) => ({
+      grade,
+      students: records.filter((r) => r.grade_level === grade),
+    }))
+    .filter((g) => g.students.length > 0);
 
   const handleStatusChange = async (id: number, status: EnrollmentStatus) => {
     const res = await fetch(`/api/enrollments/${id}`, {
@@ -732,7 +748,7 @@ export default function RegistrarDashboard({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by Name, 12-digit LRN, Ticket Code, or Guardian..."
+              placeholder="Search by LRN or LAST NAME (e.g. 120232562323 or DAPITAN)..."
               className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
             />
           </div>
@@ -797,466 +813,537 @@ export default function RegistrarDashboard({
         </div>
       </div>
 
-      {/* Records List */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm">
+      {/* Records List Grouped by Grade Level (Collapsible Hide / Open) */}
+      <div className="space-y-4">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 py-14 text-sm text-slate-500 shadow-sm">
             <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
             Loading enrollment records...
           </div>
-        ) : records.length === 0 ? (
-          <div className="py-14 text-center text-sm text-slate-500">
-            No enrollment records match the current filters.
+        ) : groupedByGrade.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200/90 bg-white/95 py-14 text-center text-sm text-slate-500 shadow-sm">
+            No enrollment records match the current search or filters.
           </div>
         ) : (
           <>
-            {/* Mobile & Tablet Card View */}
-            <div className="divide-y divide-slate-200 md:hidden">
-              {pagedRecords.map((r) => {
-                const thumbSrc = resolveStudentPhotoSrc(
-                  r.id_photo,
-                  r.drive_photo_url
-                );
-                return (
-                <div key={r.id} className="space-y-3 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      {thumbSrc ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={thumbSrc}
-                          alt={r.first_name}
-                          className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                          <User className="h-5 w-5" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">
-                          {r.last_name}, {r.first_name} {r.middle_name}
-                        </p>
-                        <p className="font-mono text-xs text-slate-500">
-                          LRN: {r.lrn}
-                        </p>
-                        <p className="text-xs font-medium text-blue-700">
-                          {r.grade_level} • {r.student_type}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-800">
-                      {r.ticket_code}
-                    </span>
-                  </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-xs font-semibold text-slate-600">
+                Showing <strong>{records.length}</strong> enrollee(s) arranged
+                by Grade Level
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAllGradesOpen(true)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Open All Grades
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllGradesOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Hide All Grades
+                </button>
+              </div>
+            </div>
 
-                  {(r.missing_psa || r.missing_sf9 || r.missing_good_moral) && (
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      {r.missing_psa && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearMissingDoc(r, "missing_psa")}
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
-                          title="Tap to mark PSA as submitted"
-                        >
-                          <FileCheck2 className="h-3 w-3" /> Missing PSA
-                        </button>
-                      )}
-                      {r.missing_sf9 && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearMissingDoc(r, "missing_sf9")}
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
-                          title="Tap to mark SF9 Report Card as submitted"
-                        >
-                          <FileCheck2 className="h-3 w-3" /> Missing SF9
-                        </button>
-                      )}
-                      {r.missing_good_moral && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleClearMissingDoc(r, "missing_good_moral")
-                          }
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
-                          title="Tap to mark Good Moral as submitted"
-                        >
-                          <FileCheck2 className="h-3 w-3" /> Missing Good Moral
-                        </button>
-                      )}
-                      <span className="text-[11px] text-slate-500">
-                        Due:{" "}
-                        {formatReadableDate(r.promised_submission_date) ||
-                          "TBD"}
+            {groupedByGrade.map(({ grade, students }) => {
+              const isOpen = search.trim() ? true : Boolean(openGrades[grade]);
+              return (
+                <div
+                  key={grade}
+                  className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleGradeOpen(grade)}
+                    className="flex w-full items-center justify-between bg-slate-50/90 px-5 py-3.5 text-left transition hover:bg-slate-100/80"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-base font-extrabold text-slate-900">
+                        {grade}
+                      </span>
+                      <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+                        {students.length} student
+                        {students.length === 1 ? "" : "s"}
                       </span>
                     </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+                      {isOpen ? (
+                        <>
+                          Hide <ChevronUp className="h-4 w-4" />
+                        </>
+                      ) : (
+                        <>
+                          Open <ChevronDown className="h-4 w-4" />
+                        </>
+                      )}
+                    </span>
+                  </button>
+
+                  {isOpen && (
+                    <>
+                      {/* Mobile & Tablet Card View */}
+                      <div className="divide-y divide-slate-200 md:hidden">
+                        {students.map((r) => {
+                          const thumbSrc = resolveStudentPhotoSrc(
+                            r.id_photo,
+                            r.drive_photo_url
+                          );
+                          return (
+                            <div key={r.id} className="space-y-3 p-4">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  {thumbSrc ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={thumbSrc}
+                                      alt={r.first_name}
+                                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                      <User className="h-5 w-5" />
+                                    </div>
+                                  )}
+                                  <div>
+                                    <p className="text-sm font-bold text-slate-900">
+                                      {r.last_name}, {r.first_name}{" "}
+                                      {r.middle_name}
+                                    </p>
+                                    <p className="font-mono text-xs text-slate-500">
+                                      LRN: {r.lrn}
+                                    </p>
+                                    <p className="text-xs font-medium text-blue-700">
+                                      {r.grade_level} • {r.student_type}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-800">
+                                  {r.ticket_code}
+                                </span>
+                              </div>
+
+                              {(r.missing_psa ||
+                                r.missing_sf9 ||
+                                r.missing_good_moral) && (
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                  {r.missing_psa && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleClearMissingDoc(r, "missing_psa")
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                                      title="Tap to mark PSA as submitted"
+                                    >
+                                      <FileCheck2 className="h-3 w-3" /> Missing
+                                      PSA
+                                    </button>
+                                  )}
+                                  {r.missing_sf9 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleClearMissingDoc(r, "missing_sf9")
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                                      title="Tap to mark SF9 Report Card as submitted"
+                                    >
+                                      <FileCheck2 className="h-3 w-3" /> Missing
+                                      SF9
+                                    </button>
+                                  )}
+                                  {r.missing_good_moral && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleClearMissingDoc(
+                                          r,
+                                          "missing_good_moral"
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                                      title="Tap to mark Good Moral as submitted"
+                                    >
+                                      <FileCheck2 className="h-3 w-3" /> Missing
+                                      Good Moral
+                                    </button>
+                                  )}
+                                  <span className="text-[11px] text-slate-500">
+                                    Due:{" "}
+                                    {formatReadableDate(
+                                      r.promised_submission_date
+                                    ) || "TBD"}
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <div className="flex items-center gap-1.5">
+                                  <select
+                                    value={r.status}
+                                    onChange={(e) =>
+                                      handleStatusChange(
+                                        r.id,
+                                        e.target.value as EnrollmentStatus
+                                      )
+                                    }
+                                    aria-label={`Status for ${r.first_name}`}
+                                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                      r.status === "Enrolled"
+                                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                        : r.status === "Temporarily Enrolled"
+                                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                                        : "border-slate-300 bg-white text-slate-700"
+                                    }`}
+                                  >
+                                    <option value="Enrolled">Enrolled</option>
+                                    <option value="Temporarily Enrolled">
+                                      Temporarily Enrolled
+                                    </option>
+                                    <option value="Pending">Pending</option>
+                                  </select>
+                                  {r.status === "Temporarily Enrolled" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handlePromoteToEnrolled(r)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                    >
+                                      <CheckCircle2 className="h-3 w-3" /> Make
+                                      Enrolled
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                  {(r.missing_psa ||
+                                    r.missing_sf9 ||
+                                    r.missing_good_moral) && (
+                                    <a
+                                      href={`/api/enrollments/${r.id}/kasunduan`}
+                                      download
+                                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800"
+                                    >
+                                      <FileText className="h-3.5 w-3.5" />{" "}
+                                      Kasunduan
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingRecord(r)}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" /> Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onViewTicket(r)}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" /> Ticket
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDelete(
+                                        r.id,
+                                        `${r.last_name}, ${r.first_name}`
+                                      )
+                                    }
+                                    className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                                    aria-label="Delete record"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Desktop Table View */}
+                      <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full border-collapse text-left text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/90 text-xs font-bold uppercase tracking-wider text-slate-600">
+                              <th className="px-4 py-3">Learner</th>
+                              <th className="px-4 py-3">LRN &amp; Ticket</th>
+                              <th className="px-4 py-3">Grade / Type</th>
+                              <th className="px-4 py-3">Guardian</th>
+                              <th className="px-4 py-3">Documents</th>
+                              <th className="px-4 py-3">Status</th>
+                              <th className="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {students.map((r) => {
+                              const thumbSrc = resolveStudentPhotoSrc(
+                                r.id_photo,
+                                r.drive_photo_url
+                              );
+                              return (
+                                <tr key={r.id} className="hover:bg-slate-50/70">
+                                  <td className="px-4 py-3">
+                                    <div className="flex items-center gap-3">
+                                      {thumbSrc ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={thumbSrc}
+                                          alt={r.first_name}
+                                          className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
+                                        />
+                                      ) : (
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                          <User className="h-4 w-4" />
+                                        </div>
+                                      )}
+                                      <div>
+                                        <div className="font-bold text-slate-900">
+                                          {r.last_name}, {r.first_name}{" "}
+                                          {r.middle_name} {r.extension}
+                                        </div>
+                                        <div className="text-xs text-slate-500">
+                                          {r.sex} • {r.barangay},{" "}
+                                          {r.city_address}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-mono text-xs font-semibold text-slate-800">
+                                      {r.lrn}
+                                    </div>
+                                    <div className="font-mono text-[11px] font-bold text-blue-700">
+                                      {r.ticket_code}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-semibold text-slate-800">
+                                      {r.grade_level}
+                                    </div>
+                                    <div className="text-xs text-slate-500">
+                                      {r.student_type}
+                                      {r.origin_school_type
+                                        ? ` • ${r.origin_school_type}`
+                                        : ""}
+                                    </div>
+                                    <div className="mt-0.5 flex flex-wrap gap-1">
+                                      {r.origin_school_name && (
+                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                                          {r.origin_school_name}
+                                        </span>
+                                      )}
+                                      {r.pwd_sned && r.pwd_sned !== "None" && (
+                                        <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                                          {r.pwd_sned}
+                                        </span>
+                                      )}
+                                      {r.general_average && (
+                                        <span
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                            Number.parseFloat(
+                                              r.general_average
+                                            ) >= 88
+                                              ? "bg-blue-100 text-blue-800"
+                                              : "bg-slate-100 text-slate-700"
+                                          }`}
+                                        >
+                                          Avg: {r.general_average}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-medium text-slate-800">
+                                      {r.guardian_name}
+                                    </div>
+                                    <div className="text-xs text-slate-500">
+                                      {r.guardian_contact}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    {!r.missing_psa &&
+                                    !r.missing_sf9 &&
+                                    !r.missing_good_moral ? (
+                                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                        Complete
+                                      </span>
+                                    ) : (
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap gap-1">
+                                          {r.missing_psa && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleClearMissingDoc(
+                                                  r,
+                                                  "missing_psa"
+                                                )
+                                              }
+                                              className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                              title="Click to mark PSA submitted"
+                                            >
+                                              PSA ✓?
+                                            </button>
+                                          )}
+                                          {r.missing_sf9 && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleClearMissingDoc(
+                                                  r,
+                                                  "missing_sf9"
+                                                )
+                                              }
+                                              className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                              title="Click to mark SF9 Report Card submitted"
+                                            >
+                                              SF9 ✓?
+                                            </button>
+                                          )}
+                                          {r.missing_good_moral && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleClearMissingDoc(
+                                                  r,
+                                                  "missing_good_moral"
+                                                )
+                                              }
+                                              className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                              title="Click to mark Good Moral submitted"
+                                            >
+                                              Good Moral ✓?
+                                            </button>
+                                          )}
+                                        </div>
+                                        <div className="text-[11px] text-slate-500">
+                                          Due:{" "}
+                                          {formatReadableDate(
+                                            r.promised_submission_date
+                                          ) || "TBD"}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="flex flex-col items-start gap-1">
+                                      <select
+                                        value={r.status}
+                                        onChange={(e) =>
+                                          handleStatusChange(
+                                            r.id,
+                                            e.target.value as EnrollmentStatus
+                                          )
+                                        }
+                                        aria-label={`Status for ${r.first_name}`}
+                                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                                          r.status === "Enrolled"
+                                            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                            : r.status === "Temporarily Enrolled"
+                                            ? "border-amber-300 bg-amber-50 text-amber-800"
+                                            : "border-slate-300 bg-white text-slate-700"
+                                        }`}
+                                      >
+                                        <option value="Enrolled">
+                                          Enrolled
+                                        </option>
+                                        <option value="Temporarily Enrolled">
+                                          Temporarily Enrolled
+                                        </option>
+                                        <option value="Pending">Pending</option>
+                                      </select>
+                                      {r.status === "Temporarily Enrolled" && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handlePromoteToEnrolled(r)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                                          title="Mark requirements submitted and promote to ENROLLED"
+                                        >
+                                          <CheckCircle2 className="h-3 w-3" />{" "}
+                                          Make Enrolled
+                                        </button>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      {(r.missing_psa ||
+                                        r.missing_sf9 ||
+                                        r.missing_good_moral) && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleCopyVerifyLink(
+                                                r,
+                                                "registrar"
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                            title="Copy Registrar 1-Click Verification Link"
+                                          >
+                                            <Link2 className="h-3.5 w-3.5" />{" "}
+                                            Verify Link
+                                          </button>
+                                          <a
+                                            href={`/api/enrollments/${r.id}/kasunduan`}
+                                            download
+                                            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                                            title="Download A4 Kasunduan (.docx)"
+                                          >
+                                            <FileText className="h-3.5 w-3.5" />{" "}
+                                            Kasunduan
+                                          </a>
+                                        </>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingRecord(r)}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                                        title="Admin Override / Edit Student"
+                                      >
+                                        <Pencil className="h-3.5 w-3.5" /> Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onViewTicket(r)}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                      >
+                                        <Eye className="h-3.5 w-3.5" /> Ticket
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleDelete(
+                                            r.id,
+                                            `${r.last_name}, ${r.first_name}`
+                                          )
+                                        }
+                                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                                        title="Delete record"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        value={r.status}
-                        onChange={(e) =>
-                          handleStatusChange(
-                            r.id,
-                            e.target.value as EnrollmentStatus
-                          )
-                        }
-                        aria-label={`Status for ${r.first_name}`}
-                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
-                          r.status === "Enrolled"
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                            : r.status === "Temporarily Enrolled"
-                            ? "border-amber-300 bg-amber-50 text-amber-800"
-                            : "border-slate-300 bg-white text-slate-700"
-                        }`}
-                      >
-                        <option value="Enrolled">Enrolled</option>
-                        <option value="Temporarily Enrolled">
-                          Temporarily Enrolled
-                        </option>
-                        <option value="Pending">Pending</option>
-                      </select>
-                      {r.status === "Temporarily Enrolled" && (
-                        <button
-                          type="button"
-                          onClick={() => handlePromoteToEnrolled(r)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
-                        >
-                          <CheckCircle2 className="h-3 w-3" /> Make Enrolled
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {(r.missing_psa ||
-                        r.missing_sf9 ||
-                        r.missing_good_moral) && (
-                        <a
-                          href={`/api/enrollments/${r.id}/kasunduan`}
-                          download
-                          className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800"
-                        >
-                          <FileText className="h-3.5 w-3.5" /> Kasunduan
-                        </a>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setEditingRecord(r)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onViewTicket(r)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"
-                      >
-                        <Eye className="h-3.5 w-3.5" /> Ticket
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleDelete(r.id, `${r.last_name}, ${r.first_name}`)
-                        }
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                        aria-label="Delete record"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
                 </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop Table View */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/90 text-xs font-bold uppercase tracking-wider text-slate-600">
-                    <th className="px-4 py-3">Learner</th>
-                    <th className="px-4 py-3">LRN &amp; Ticket</th>
-                    <th className="px-4 py-3">Grade / Type</th>
-                    <th className="px-4 py-3">Guardian</th>
-                    <th className="px-4 py-3">Documents</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {pagedRecords.map((r) => {
-                    const thumbSrc = resolveStudentPhotoSrc(
-                      r.id_photo,
-                      r.drive_photo_url
-                    );
-                    return (
-                    <tr key={r.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          {thumbSrc ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={thumbSrc}
-                              alt={r.first_name}
-                              className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                              <User className="h-4 w-4" />
-                            </div>
-                          )}
-                          <div>
-                            <div className="font-bold text-slate-900">
-                              {r.last_name}, {r.first_name} {r.middle_name}{" "}
-                              {r.extension}
-                            </div>
-                            <div className="text-xs text-slate-500">
-                              {r.sex} • {r.barangay}, {r.city_address}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-mono text-xs font-semibold text-slate-800">
-                          {r.lrn}
-                        </div>
-                        <div className="font-mono text-[11px] font-bold text-blue-700">
-                          {r.ticket_code}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800">
-                          {r.grade_level}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {r.student_type}
-                          {r.origin_school_type
-                            ? ` • ${r.origin_school_type}`
-                            : ""}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap gap-1">
-                          {r.origin_school_name && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
-                              {r.origin_school_name}
-                            </span>
-                          )}
-                          {r.pwd_sned && r.pwd_sned !== "None" && (
-                            <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
-                              {r.pwd_sned}
-                            </span>
-                          )}
-                          {r.general_average && (
-                            <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                                Number.parseFloat(r.general_average) >= 88
-                                  ? "bg-blue-100 text-blue-800"
-                                  : "bg-slate-100 text-slate-700"
-                              }`}
-                            >
-                              Avg: {r.general_average}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-800">
-                          {r.guardian_name}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {r.guardian_contact}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {!r.missing_psa &&
-                        !r.missing_sf9 &&
-                        !r.missing_good_moral ? (
-                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                            Complete
-                          </span>
-                        ) : (
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap gap-1">
-                              {r.missing_psa && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleClearMissingDoc(r, "missing_psa")
-                                  }
-                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
-                                  title="Click to mark PSA submitted"
-                                >
-                                  PSA ✓?
-                                </button>
-                              )}
-                              {r.missing_sf9 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleClearMissingDoc(r, "missing_sf9")
-                                  }
-                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
-                                  title="Click to mark SF9 Report Card submitted"
-                                >
-                                  SF9 ✓?
-                                </button>
-                              )}
-                              {r.missing_good_moral && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleClearMissingDoc(
-                                      r,
-                                      "missing_good_moral"
-                                    )
-                                  }
-                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
-                                  title="Click to mark Good Moral submitted"
-                                >
-                                  Good Moral ✓?
-                                </button>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              Due:{" "}
-                              {formatReadableDate(r.promised_submission_date) ||
-                                "TBD"}
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-col items-start gap-1">
-                          <select
-                            value={r.status}
-                            onChange={(e) =>
-                              handleStatusChange(
-                                r.id,
-                                e.target.value as EnrollmentStatus
-                              )
-                            }
-                            aria-label={`Status for ${r.first_name}`}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                              r.status === "Enrolled"
-                                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                                : r.status === "Temporarily Enrolled"
-                                ? "border-amber-300 bg-amber-50 text-amber-800"
-                                : "border-slate-300 bg-white text-slate-700"
-                            }`}
-                          >
-                            <option value="Enrolled">Enrolled</option>
-                            <option value="Temporarily Enrolled">
-                              Temporarily Enrolled
-                            </option>
-                            <option value="Pending">Pending</option>
-                          </select>
-                          {r.status === "Temporarily Enrolled" && (
-                            <button
-                              type="button"
-                              onClick={() => handlePromoteToEnrolled(r)}
-                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
-                              title="Mark requirements submitted and promote to ENROLLED"
-                            >
-                              <CheckCircle2 className="h-3 w-3" /> Make Enrolled
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {(r.missing_psa ||
-                            r.missing_sf9 ||
-                            r.missing_good_moral) && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleCopyVerifyLink(r, "registrar")
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                                title="Copy Registrar 1-Click Verification Link"
-                              >
-                                <Link2 className="h-3.5 w-3.5" /> Verify Link
-                              </button>
-                              <a
-                                href={`/api/enrollments/${r.id}/kasunduan`}
-                                download
-                                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                                title="Download A4 Kasunduan (.docx)"
-                              >
-                                <FileText className="h-3.5 w-3.5" /> Kasunduan
-                              </a>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setEditingRecord(r)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                            title="Admin Override / Edit Student"
-                          >
-                            <Pencil className="h-3.5 w-3.5" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onViewTicket(r)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> Ticket
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleDelete(
-                                r.id,
-                                `${r.last_name}, ${r.first_name}`
-                              )
-                            }
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                            title="Delete record"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination Footer for Large Grade 7-10 Lists */}
-            {records.length > PAGE_SIZE && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-600">
-                <span>
-                  Showing {(safePage - 1) * PAGE_SIZE + 1}–
-                  {Math.min(safePage * PAGE_SIZE, records.length)} of{" "}
-                  <strong>{records.length}</strong> enrollees
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safePage <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" /> Prev
-                  </button>
-                  <span className="px-2 font-semibold">
-                    Page {safePage} of {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-                  >
-                    Next <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
+              );
+            })}
           </>
         )}
       </div>

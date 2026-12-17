@@ -15,9 +15,13 @@ import AdminLoginScreen from "./AdminLoginScreen";
 import { FeedbackProvider, useFeedback } from "./FeedbackProvider";
 import type { EnrollmentRecord } from "@/lib/types";
 
-function EnrollmentAppShell() {
+function EnrollmentAppShell({
+  initialMode = "form",
+}: {
+  initialMode?: "form" | "admin";
+}) {
   const { toast } = useFeedback();
-  const [activeTab, setActiveTab] = useState<"form" | "admin">("form");
+  const [activeTab, setActiveTab] = useState<"form" | "admin">(initialMode);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [ticketRecord, setTicketRecord] = useState<EnrollmentRecord | null>(
     null
@@ -98,51 +102,53 @@ function EnrollmentAppShell() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-            <nav
-              className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1 sm:flex sm:flex-none sm:items-center"
-              aria-label="Primary Navigation"
-            >
-              <button
-                type="button"
-                onClick={() => setActiveTab("form")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
-                  activeTab === "form"
-                    ? "bg-white text-blue-700 shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+            {(initialMode === "admin" || adminUser) && (
+              <nav
+                className="grid flex-1 grid-cols-2 gap-1.5 rounded-xl bg-slate-100/90 p-1 sm:flex sm:flex-none sm:items-center"
+                aria-label="Primary Navigation"
               >
-                <ClipboardList className="h-4 w-4" />
-                Enrollment Form
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("form")}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                    activeTab === "form"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <ClipboardList className="h-4 w-4" />
+                  Enrollment Form
+                </button>
 
-              {adminUser ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("admin")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
-                    activeTab === "admin"
-                      ? "bg-white text-blue-700 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <LayoutDashboard className="h-4 w-4" />
-                  Admin Dashboard
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("admin")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
-                    activeTab === "admin"
-                      ? "bg-white text-blue-700 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  Admin Login
-                </button>
-              )}
-            </nav>
+                {adminUser ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("admin")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                      activeTab === "admin"
+                        ? "bg-white text-blue-700 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <LayoutDashboard className="h-4 w-4" />
+                    Admin Dashboard
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("admin")}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                      activeTab === "admin"
+                        ? "bg-white text-blue-700 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Admin Login
+                  </button>
+                )}
+              </nav>
+            )}
 
             {adminUser && (
               <div className="flex items-center gap-2">
@@ -231,10 +237,14 @@ function EnrollmentAppShell() {
   );
 }
 
-export default function EnrollmentApp() {
+export default function EnrollmentApp({
+  initialMode = "form",
+}: {
+  initialMode?: "form" | "admin";
+}) {
   return (
     <FeedbackProvider>
-      <EnrollmentAppShell />
+      <EnrollmentAppShell initialMode={initialMode} />
     </FeedbackProvider>
   );
 }

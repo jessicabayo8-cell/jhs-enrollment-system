@@ -153,6 +153,9 @@ export async function POST(request: NextRequest) {
       id_photo: String(body.id_photo ?? ""),
     };
 
+    // Restore existing students from Google Drive before inserting so earlier students are never overwritten on serverless hosts
+    await restoreEnrollmentsIfEmpty();
+
     const created = createEnrollment(payload, "Sending email ticket...");
 
     // Accurately assign the student's 60-student batch tab immediately
