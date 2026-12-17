@@ -28,7 +28,7 @@ const SCHOOL_NAME =
   process.env.SCHOOL_NAME || "LAS PIÑAS CAA NATIONAL HIGH SCHOOL";
 const SCHOOL_CONTACT =
   process.env.SCHOOL_CONTACT ||
-  "Office of the School Registrar • Email: 320302@deped.gov.ph";
+  "Las Piñas CAA National High School • Email: 320302@deped.gov.ph";
 
 function formatLongEnglishDate(dateStr: string): string {
   if (!dateStr || !dateStr.trim()) return "To be determined";
@@ -351,7 +351,10 @@ export async function generateKasunduanDocx(
                 size: 21,
               }),
               new TextRun({
-                text: `${record.grade_level} (${record.student_type})`,
+                text:
+                  record.student_type === "Incoming Grade 7"
+                    ? record.grade_level
+                    : `${record.grade_level} (${record.student_type})`,
                 bold: true,
                 size: 21,
               }),
@@ -401,7 +404,11 @@ export async function generateKasunduanDocx(
                     bold: true,
                     fill: "EFF6FF",
                   }),
-                  makeCell(`${record.grade_level} • ${record.student_type}`),
+                  makeCell(
+                    record.student_type === "Incoming Grade 7"
+                      ? record.grade_level
+                      : `${record.grade_level} • ${record.student_type}`
+                  ),
                 ],
               }),
               new TableRow({

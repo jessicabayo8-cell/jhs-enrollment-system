@@ -14,7 +14,7 @@ const SCHOOL_NAME =
   process.env.SCHOOL_NAME || "Las Piñas CAA National High School";
 const SCHOOL_CONTACT =
   process.env.SCHOOL_CONTACT ||
-  "Office of the School Registrar • Las Piñas CAA National High School";
+  "Office of the School Registrar or Guidance Office • Las Piñas CAA National High School";
 
 function formatLongEnglishDate(dateStr: string): string {
   if (!dateStr || !dateStr.trim()) return "To be scheduled";
@@ -105,7 +105,7 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
 
       <div style="margin-top:18px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;">
         <strong>Next Steps:</strong><br/>
-        Please keep this Ticket / Reference Number and present it at the School Registrar's Office during document verification and section assignment.<br/><br/>
+        Please keep this Ticket / Reference Number and present it at the Office of the School Registrar or Guidance Office during document verification and section assignment.<br/><br/>
         <div style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;color:#64748b;">
           <strong>Note:</strong> This is an automated <strong>no-reply</strong> notification. Please do not reply to this email as incoming messages are not monitored. For concerns, please visit the ${SCHOOL_CONTACT}.
         </div>
