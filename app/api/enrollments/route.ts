@@ -147,7 +147,8 @@ export async function POST(request: NextRequest) {
     };
 
     const created = createEnrollment(payload, "Processing");
-    const emailResult = await sendEnrollmentTicketEmail(created);
+    const requestOrigin = new URL(request.url).origin;
+    const emailResult = await sendEnrollmentTicketEmail(created, requestOrigin);
     let updated =
       updateEnrollment(created.id, { email_status: emailResult.statusLabel }) ??
       created;

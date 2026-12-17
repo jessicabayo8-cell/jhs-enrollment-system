@@ -17,7 +17,8 @@ export async function POST(
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
-  const emailResult = await sendEnrollmentTicketEmail(record);
+  const requestOrigin = new URL(_request.url).origin;
+  const emailResult = await sendEnrollmentTicketEmail(record, requestOrigin);
   const updated =
     updateEnrollment(numericId, { email_status: emailResult.statusLabel }) ??
     record;

@@ -187,3 +187,73 @@ export function verifyQrToken(token: string | undefined):
     };
   }
 }
+
+export interface DocVerifyTokenPayload {
+  enrollmentId: number;
+  ticketCode: string;
+  role: "parent" | "registrar";
+  exp: number;
+}
+
+export function createDocVerifyToken(
+  enrollmentId: number,
+  ticketCode: string,
+  role: "parent" | "registrar"
+): string {
+  // Valid for 90 days so parents/registrars can complete requirement follow-up
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 90;
+  const payloadObj: DocVerifyTokenPayload = {
+    enrollmentId,
+    ticketCode,
+    role,
+    exp,
+  };
+  const payload = Buffer.from(JSON.stringify(payloadObj), "utf-8").toString(
+    "base64url"
+  );
+  const sig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`docverify:${payload}`)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export function verifyDocVerifyToken(
+  token: string | undefined
+):
+  | { valid: true; data: DocVerifyTokenPayload }
+  | { valid: false; message: string } {
+  if (!token || !token.includes(".")) {
+    return { valid: false, message: "Invalid verification link." };
+  }
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) {
+    return { valid: false, message: "Invalid verification link." };
+  }
+
+  const expectedSig = crypto
+    .createHmac("sha256", getSecret())
+    .update(`docverify:${payload}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig, "utf-8");
+  const expectedBuf = Buffer.from(expectedSig, "utf-8");
+  if (
+    sigBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(sigBuf, expectedBuf)
+  ) {
+    return { valid: false, message: "Invalid or tampered verification link." };
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf-8")
+    ) as DocVerifyTokenPayload;
+    if (!parsed.exp || Math.floor(Date.now() / 1000) > parsed.exp) {
+      return { valid: false, message: "This verification link has expired." };
+    }
+    return { valid: true, data: parsed };
+  } catch {
+    return { valid: false, message: "Malformed verification link." };
+  }
+}

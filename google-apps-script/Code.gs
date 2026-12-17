@@ -193,7 +193,7 @@ function doGet(e) {
     var records = [];
 
     for (var s = 0; s < sheets.length; s++) {
-      var values = sheets[s].getDataRange().getValues();
+      var values = sheets[s].getDataRange().getDisplayValues();
       if (values.length < 2) continue;
       var headers = values[0];
       for (var r = 1; r < values.length; r++) {

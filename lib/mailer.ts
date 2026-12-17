@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { createDocVerifyToken } from "./auth";
 import { getAppSetting } from "./db";
 import { generateKasunduanDocx } from "./docxGenerators";
 import type { EnrollmentRecord } from "./types";
@@ -34,7 +35,16 @@ function formatLongEnglishDate(dateStr: string): string {
   return dateStr;
 }
 
-function buildTicketEmailContent(record: EnrollmentRecord) {
+function getPublicBaseUrl(): string {
+  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/$/, "");
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}
+
+function buildTicketEmailContent(record: EnrollmentRecord, baseUrl?: string) {
   const fullName = [
     `${record.last_name},`,
     record.first_name,
@@ -58,6 +68,14 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
     missingItems.push("Certificate of Good Moral Character");
   }
 
+  const resolvedBase = (baseUrl || getPublicBaseUrl()).replace(/\/$/, "");
+  const parentVerifyLink = `${resolvedBase}/verify-docs?token=${encodeURIComponent(
+    createDocVerifyToken(record.id, record.ticket_code, "parent")
+  )}`;
+  const registrarVerifyLink = `${resolvedBase}/verify-docs?token=${encodeURIComponent(
+    createDocVerifyToken(record.id, record.ticket_code, "registrar")
+  )}`;
+
   const requirementsHtml =
     missingItems.length > 0
       ? `
@@ -66,7 +84,11 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
           <strong>Promised Submission Date:</strong> ${formatLongEnglishDate(
             record.promised_submission_date
           )}<br/>
-          <span style="font-size:12px;">Attached is your <strong>Kasunduan (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date. (Note: SF10 is requested directly school-to-school.)</span>
+          <span style="font-size:12px;">Attached is your <strong>Undertaking (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date. (Note: SF10 is requested directly school-to-school.)</span>
+          <div style="margin-top:10px;">
+            <a href="${parentVerifyLink}" style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:8px 14px;border-radius:6px;font-size:12px;font-weight:700;">Confirm Submitted Requirements Online</a>
+          </div>
+          <p style="margin:8px 0 0;font-size:11px;color:#78350f;">For School Registrar Personnel Verification: <a href="${registrarVerifyLink}" style="color:#92400e;">Verify &amp; Mark Enrolled</a></p>
         </div>
       `
       : `
@@ -115,7 +137,8 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
 }
 
 export async function sendEnrollmentTicketEmail(
-  record: EnrollmentRecord
+  record: EnrollmentRecord,
+  baseUrl?: string
 ): Promise<TicketEmailResult> {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || "587");
@@ -126,7 +149,7 @@ export async function sendEnrollmentTicketEmail(
   const hasMissingDocs = Boolean(
     record.missing_psa || record.missing_sf9 || record.missing_good_moral
   );
-  const { subject, html } = buildTicketEmailContent(record);
+  const { subject, html } = buildTicketEmailContent(record, baseUrl);
 
   let kasunduanBuffer: Buffer | null = null;
   const safeLast = record.last_name.replace(/[^a-zA-Z0-9_-]/g, "_");

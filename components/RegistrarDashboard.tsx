@@ -4,12 +4,15 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
   FileCheck2,
   FileText,
   FolderOpen,
+  Link2,
   Loader2,
   Pencil,
   QrCode,
@@ -23,6 +26,7 @@ import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
 import AdminEditModal from "./AdminEditModal";
 import StudentQrModal from "./StudentQrModal";
 import { useFeedback } from "./FeedbackProvider";
+import { formatReadableDate, resolveStudentPhotoSrc } from "@/lib/photoUtils";
 import type {
   DriveSyncSummary,
   EnrollmentRecord,
@@ -57,6 +61,45 @@ export default function RegistrarDashboard({
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [missingDocsOnly, setMissingDocsOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 25;
+
+  const handleCopyVerifyLink = async (
+    record: EnrollmentRecord,
+    which: "parent" | "registrar"
+  ) => {
+    try {
+      const res = await fetch(
+        `/api/enrollments/${record.id}/verify-links`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Link Error",
+          message: data.error || "Could not generate link.",
+        });
+        return;
+      }
+      const url =
+        which === "parent" ? data.parentVerifyUrl : data.registrarVerifyUrl;
+      await navigator.clipboard.writeText(url);
+      toast({
+        type: "success",
+        title:
+          which === "parent"
+            ? "Parent Link Copied"
+            : "Registrar Verify Link Copied",
+        message: "Opening this link updates the student's status to ENROLLED.",
+      });
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to copy link.",
+      });
+    }
+  };
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
@@ -95,11 +138,22 @@ export default function RegistrarDashboard({
   }, [search, gradeFilter, typeFilter, statusFilter, missingDocsOnly]);
 
   useEffect(() => {
+    setPage(1);
+  }, [search, gradeFilter, typeFilter, statusFilter, missingDocsOnly]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
       fetchDashboard();
     }, 180);
     return () => clearTimeout(timer);
   }, [fetchDashboard, refreshTrigger]);
+
+  const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedRecords = records.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   const handleStatusChange = async (id: number, status: EnrollmentStatus) => {
     const res = await fetch(`/api/enrollments/${id}`, {
@@ -525,7 +579,9 @@ export default function RegistrarDashboard({
                         {r.last_name}, {r.first_name}
                       </span>
                       <span className="ml-1.5 text-[11px] text-amber-800">
-                        Due: {r.promised_submission_date || "TBD"}
+                        Due:{" "}
+                        {formatReadableDate(r.promised_submission_date) ||
+                          "TBD"}
                       </span>
                     </div>
                     <a
@@ -675,14 +731,19 @@ export default function RegistrarDashboard({
           <>
             {/* Mobile & Tablet Card View */}
             <div className="divide-y divide-slate-200 md:hidden">
-              {records.map((r) => (
+              {pagedRecords.map((r) => {
+                const thumbSrc = resolveStudentPhotoSrc(
+                  r.id_photo,
+                  r.drive_photo_url
+                );
+                return (
                 <div key={r.id} className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      {r.id_photo ? (
+                      {thumbSrc ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={r.id_photo}
+                          src={thumbSrc}
                           alt={r.first_name}
                           className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
                         />
@@ -743,7 +804,9 @@ export default function RegistrarDashboard({
                         </button>
                       )}
                       <span className="text-[11px] text-slate-500">
-                        Due: {r.promised_submission_date}
+                        Due:{" "}
+                        {formatReadableDate(r.promised_submission_date) ||
+                          "TBD"}
                       </span>
                     </div>
                   )}
@@ -823,7 +886,8 @@ export default function RegistrarDashboard({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Desktop Table View */}
@@ -841,14 +905,19 @@ export default function RegistrarDashboard({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {records.map((r) => (
+                  {pagedRecords.map((r) => {
+                    const thumbSrc = resolveStudentPhotoSrc(
+                      r.id_photo,
+                      r.drive_photo_url
+                    );
+                    return (
                     <tr key={r.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          {r.id_photo ? (
+                          {thumbSrc ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={r.id_photo}
+                              src={thumbSrc}
                               alt={r.first_name}
                               className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
                             />
@@ -946,7 +1015,9 @@ export default function RegistrarDashboard({
                               )}
                             </div>
                             <div className="text-[11px] text-slate-500">
-                              Due: {r.promised_submission_date || "TBD"}
+                              Due:{" "}
+                              {formatReadableDate(r.promised_submission_date) ||
+                                "TBD"}
                             </div>
                           </div>
                         )}
@@ -993,14 +1064,26 @@ export default function RegistrarDashboard({
                           {(r.missing_psa ||
                             r.missing_sf9 ||
                             r.missing_good_moral) && (
-                            <a
-                              href={`/api/enrollments/${r.id}/kasunduan`}
-                              download
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                              title="Download A4 Kasunduan (.docx)"
-                            >
-                              <FileText className="h-3.5 w-3.5" /> Kasunduan
-                            </a>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyVerifyLink(r, "registrar")
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                title="Copy Registrar 1-Click Verification Link"
+                              >
+                                <Link2 className="h-3.5 w-3.5" /> Verify Link
+                              </button>
+                              <a
+                                href={`/api/enrollments/${r.id}/kasunduan`}
+                                download
+                                className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                                title="Download A4 Kasunduan (.docx)"
+                              >
+                                <FileText className="h-3.5 w-3.5" /> Kasunduan
+                              </a>
+                            </>
                           )}
                           <button
                             type="button"
@@ -1033,10 +1116,43 @@ export default function RegistrarDashboard({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Footer for Large Grade 7-10 Lists */}
+            {records.length > PAGE_SIZE && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-600">
+                <span>
+                  Showing {(safePage - 1) * PAGE_SIZE + 1}–
+                  {Math.min(safePage * PAGE_SIZE, records.length)} of{" "}
+                  <strong>{records.length}</strong> enrollees
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                  </button>
+                  <span className="px-2 font-semibold">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                  >
+                    Next <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
