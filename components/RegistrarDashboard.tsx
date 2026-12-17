@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   Download,
   ExternalLink,
   Eye,
@@ -128,9 +129,15 @@ export default function RegistrarDashboard({
   ) => {
     const docLabel =
       field === "missing_psa" ? "PSA Birth Certificate" : "SF10 Record";
+    const willBeComplete =
+      (field === "missing_psa" ? false : record.missing_psa) === false &&
+      (field === "missing_sf10" ? false : record.missing_sf10) === false;
+
     const ok = await confirm({
       title: `Mark ${docLabel} as Submitted?`,
-      message: `Confirm that ${record.last_name}, ${record.first_name} has submitted their ${docLabel}.`,
+      message: willBeComplete
+        ? `Confirm that ${record.last_name}, ${record.first_name} has submitted their ${docLabel}. All documents will be complete and status will automatically become ENROLLED.`
+        : `Confirm that ${record.last_name}, ${record.first_name} has submitted their ${docLabel}.`,
       confirmLabel: "Mark Submitted",
       tone: "primary",
     });
@@ -144,8 +151,10 @@ export default function RegistrarDashboard({
     if (res.ok) {
       toast({
         type: "success",
-        title: "Document Verified",
-        message: `${docLabel} marked as submitted.`,
+        title: willBeComplete ? "Promoted to Enrolled!" : "Document Verified",
+        message: willBeComplete
+          ? `${docLabel} submitted — ${record.last_name}, ${record.first_name} is now ENROLLED.`
+          : `${docLabel} marked as submitted.`,
       });
       fetchDashboard();
     } else {
@@ -153,6 +162,43 @@ export default function RegistrarDashboard({
         type: "error",
         title: "Update Failed",
         message: `Failed to update ${docLabel}.`,
+      });
+    }
+  };
+
+  const handlePromoteToEnrolled = async (record: EnrollmentRecord) => {
+    const hasMissing = record.missing_psa || record.missing_sf10;
+    const ok = await confirm({
+      title: "Mark Student as ENROLLED?",
+      message: hasMissing
+        ? `${record.last_name}, ${record.first_name} still has pending PSA/SF10. Confirming will mark all requirements as submitted and change status from Temporarily Enrolled to ENROLLED.`
+        : `Confirm changing ${record.last_name}, ${record.first_name} from Temporarily Enrolled to ENROLLED.`,
+      confirmLabel: "Promote to ENROLLED",
+      tone: "primary",
+    });
+    if (!ok) return;
+
+    const res = await fetch(`/api/enrollments/${record.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        missing_psa: false,
+        missing_sf10: false,
+        status: "Enrolled",
+      }),
+    });
+    if (res.ok) {
+      toast({
+        type: "success",
+        title: "Student ENROLLED!",
+        message: `${record.last_name}, ${record.first_name} is now officially ENROLLED and synced.`,
+      });
+      fetchDashboard();
+    } else {
+      toast({
+        type: "error",
+        title: "Promotion Failed",
+        message: "Could not update enrollment status.",
       });
     }
   };
@@ -573,9 +619,9 @@ export default function RegistrarDashboard({
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
             >
               <option value="All">All Status</option>
-              <option value="Pending">Pending</option>
-              <option value="Verified">Verified</option>
               <option value="Enrolled">Enrolled</option>
+              <option value="Temporarily Enrolled">Temporarily Enrolled</option>
+              <option value="Pending">Pending</option>
             </select>
 
             <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700">
@@ -677,22 +723,41 @@ export default function RegistrarDashboard({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <select
-                      value={r.status}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          r.id,
-                          e.target.value as EnrollmentStatus
-                        )
-                      }
-                      aria-label={`Status for ${r.first_name}`}
-                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700"
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="Verified">Verified</option>
-                      <option value="Enrolled">Enrolled</option>
-                    </select>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        value={r.status}
+                        onChange={(e) =>
+                          handleStatusChange(
+                            r.id,
+                            e.target.value as EnrollmentStatus
+                          )
+                        }
+                        aria-label={`Status for ${r.first_name}`}
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                          r.status === "Enrolled"
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                            : r.status === "Temporarily Enrolled"
+                            ? "border-amber-300 bg-amber-50 text-amber-800"
+                            : "border-slate-300 bg-white text-slate-700"
+                        }`}
+                      >
+                        <option value="Enrolled">Enrolled</option>
+                        <option value="Temporarily Enrolled">
+                          Temporarily Enrolled
+                        </option>
+                        <option value="Pending">Pending</option>
+                      </select>
+                      {r.status === "Temporarily Enrolled" && (
+                        <button
+                          type="button"
+                          onClick={() => handlePromoteToEnrolled(r)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 className="h-3 w-3" /> Make Enrolled
+                        </button>
+                      )}
+                    </div>
 
                     <div className="flex items-center gap-1.5">
                       {(r.missing_psa || r.missing_sf10) && (
@@ -843,27 +908,41 @@ export default function RegistrarDashboard({
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <select
-                          value={r.status}
-                          onChange={(e) =>
-                            handleStatusChange(
-                              r.id,
-                              e.target.value as EnrollmentStatus
-                            )
-                          }
-                          aria-label={`Status for ${r.first_name}`}
-                          className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                            r.status === "Enrolled"
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                              : r.status === "Verified"
-                              ? "border-blue-300 bg-blue-50 text-blue-800"
-                              : "border-slate-300 bg-white text-slate-700"
-                          }`}
-                        >
-                          <option value="Pending">Pending</option>
-                          <option value="Verified">Verified</option>
-                          <option value="Enrolled">Enrolled</option>
-                        </select>
+                        <div className="flex flex-col items-start gap-1">
+                          <select
+                            value={r.status}
+                            onChange={(e) =>
+                              handleStatusChange(
+                                r.id,
+                                e.target.value as EnrollmentStatus
+                              )
+                            }
+                            aria-label={`Status for ${r.first_name}`}
+                            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                              r.status === "Enrolled"
+                                ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                                : r.status === "Temporarily Enrolled"
+                                ? "border-amber-300 bg-amber-50 text-amber-800"
+                                : "border-slate-300 bg-white text-slate-700"
+                            }`}
+                          >
+                            <option value="Enrolled">Enrolled</option>
+                            <option value="Temporarily Enrolled">
+                              Temporarily Enrolled
+                            </option>
+                            <option value="Pending">Pending</option>
+                          </select>
+                          {r.status === "Temporarily Enrolled" && (
+                            <button
+                              type="button"
+                              onClick={() => handlePromoteToEnrolled(r)}
+                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+                              title="Mark requirements submitted and promote to ENROLLED"
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> Make Enrolled
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">

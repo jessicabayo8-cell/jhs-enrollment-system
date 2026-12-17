@@ -373,9 +373,11 @@ export default function AdminEditModal({
                 }
                 className={inputClass}
               >
-                <option value="Pending">Pending</option>
-                <option value="Verified">Verified</option>
                 <option value="Enrolled">Enrolled</option>
+                <option value="Temporarily Enrolled">
+                  Temporarily Enrolled
+                </option>
+                <option value="Pending">Pending</option>
               </select>
             </div>
           </div>

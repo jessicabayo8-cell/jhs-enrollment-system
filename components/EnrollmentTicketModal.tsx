@@ -227,7 +227,15 @@ export default function EnrollmentTicketModal({
                     <span className="mt-1 text-[11px]">No Photo</span>
                   </div>
                 )}
-                <span className="mt-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                <span
+                  className={`mt-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    record.status === "Enrolled"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : record.status === "Temporarily Enrolled"
+                      ? "bg-amber-100 text-amber-900"
+                      : "bg-slate-100 text-slate-700"
+                  }`}
+                >
                   Status: {record.status}
                 </span>
               </div>

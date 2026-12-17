@@ -306,9 +306,11 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
         );
         updateEnrollment(created.id, {
           status:
-            row["STATUS"] === "Verified" || row["STATUS"] === "Enrolled"
-              ? row["STATUS"]
-              : "Pending",
+            row["STATUS"] === "Temporarily Enrolled"
+              ? "Temporarily Enrolled"
+              : row["STATUS"] === "Pending"
+              ? "Pending"
+              : "Enrolled",
           drive_photo_url: row["DRIVE PHOTO LINK"] || "",
           assigned_tab: row["ASSIGNED TAB"] || "",
           section: row["SECTION"] || "To Be Assigned",

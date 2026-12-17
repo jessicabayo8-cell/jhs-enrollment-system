@@ -6,7 +6,7 @@ export type StudentType = "Incoming Grade 7" | "Transferee";
 
 export type OriginSchoolType = "Public School" | "Private School";
 
-export type EnrollmentStatus = "Pending" | "Verified" | "Enrolled";
+export type EnrollmentStatus = "Enrolled" | "Temporarily Enrolled" | "Pending";
 
 export interface EnrollmentRecord {
   id: number;

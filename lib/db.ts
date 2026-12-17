@@ -100,6 +100,16 @@ function getDb(): DatabaseSync {
 }
 
 function mapRow(row: Record<string, unknown>): EnrollmentRecord {
+  const rawStatus = String(row.status || "Pending");
+  const normalizedStatus: EnrollmentStatus =
+    rawStatus === "Verified"
+      ? "Enrolled"
+      : rawStatus === "Temporarily Enrolled" ||
+        rawStatus === "Enrolled" ||
+        rawStatus === "Pending"
+      ? (rawStatus as EnrollmentStatus)
+      : "Pending";
+
   return {
     id: Number(row.id),
     ticket_code: String(row.ticket_code),
@@ -130,7 +140,7 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     assigned_tab: String(row.assigned_tab ?? ""),
     section: String(row.section || "To Be Assigned"),
     school_year: String(row.school_year ?? "SY 2026-2027"),
-    status: String(row.status) as EnrollmentStatus,
+    status: normalizedStatus,
     email_status: String(row.email_status ?? "Queued"),
     created_at: String(row.created_at),
     updated_at: String(row.updated_at),
@@ -149,6 +159,10 @@ export function createEnrollment(
 ): EnrollmentRecord {
   const db = getDb();
   const ticketCode = generateTicketCode();
+  const hasMissingDocs = Boolean(payload.missing_psa || payload.missing_sf10);
+  const initialStatus: EnrollmentStatus = hasMissingDocs
+    ? "Temporarily Enrolled"
+    : "Enrolled";
 
   const stmt = db.prepare(`
     INSERT INTO enrollments (
@@ -164,7 +178,7 @@ export function createEnrollment(
       ?, ?, ?,
       ?, ?, ?,
       ?, ?, ?,
-      ?, 'Pending', ?
+      ?, ?, ?
     )
   `);
 
@@ -191,6 +205,7 @@ export function createEnrollment(
     payload.missing_sf10 ? 1 : 0,
     payload.promised_submission_date || "",
     payload.id_photo || "",
+    initialStatus,
     emailStatus
   );
 
@@ -268,6 +283,24 @@ export function updateEnrollment(
   const existing = getEnrollmentById(id);
   if (!existing) return null;
 
+  const nextMissingPsa =
+    updates.missing_psa !== undefined
+      ? updates.missing_psa
+      : existing.missing_psa;
+  const nextMissingSf10 =
+    updates.missing_sf10 !== undefined
+      ? updates.missing_sf10
+      : existing.missing_sf10;
+
+  let resolvedStatus: EnrollmentStatus = updates.status ?? existing.status;
+  if (updates.status === undefined) {
+    if (!nextMissingPsa && !nextMissingSf10 && existing.status === "Temporarily Enrolled") {
+      resolvedStatus = "Enrolled";
+    } else if ((nextMissingPsa || nextMissingSf10) && existing.status === "Enrolled") {
+      resolvedStatus = "Temporarily Enrolled";
+    }
+  }
+
   const next = {
     last_name:
       updates.last_name !== undefined
@@ -320,21 +353,15 @@ export function updateEnrollment(
       updates.origin_school_type !== undefined
         ? updates.origin_school_type
         : existing.origin_school_type,
-    missing_psa:
-      updates.missing_psa !== undefined
-        ? updates.missing_psa
-        : existing.missing_psa,
-    missing_sf10:
-      updates.missing_sf10 !== undefined
-        ? updates.missing_sf10
-        : existing.missing_sf10,
+    missing_psa: nextMissingPsa,
+    missing_sf10: nextMissingSf10,
     promised_submission_date:
       updates.promised_submission_date !== undefined
         ? updates.promised_submission_date
         : existing.promised_submission_date,
     id_photo:
       updates.id_photo !== undefined ? updates.id_photo : existing.id_photo,
-    status: updates.status ?? existing.status,
+    status: resolvedStatus,
     email_status: updates.email_status ?? existing.email_status,
     drive_photo_id: updates.drive_photo_id ?? existing.drive_photo_id,
     drive_photo_url: updates.drive_photo_url ?? existing.drive_photo_url,
@@ -432,9 +459,9 @@ export function getEnrollmentStats(): EnrollmentStats {
     transferees: 0,
     withMissingDocs: 0,
     byStatus: {
-      Pending: 0,
-      Verified: 0,
       Enrolled: 0,
+      "Temporarily Enrolled": 0,
+      Pending: 0,
     },
   };
 
@@ -450,8 +477,16 @@ export function getEnrollmentStats(): EnrollmentStats {
       stats.withMissingDocs++;
     }
 
-    const status = String(row.status) as EnrollmentStatus;
-    if (status in stats.byStatus) stats.byStatus[status]++;
+    const rawStatus = String(row.status);
+    const status: EnrollmentStatus =
+      rawStatus === "Verified"
+        ? "Enrolled"
+        : rawStatus === "Temporarily Enrolled" ||
+          rawStatus === "Enrolled" ||
+          rawStatus === "Pending"
+        ? (rawStatus as EnrollmentStatus)
+        : "Pending";
+    stats.byStatus[status]++;
   }
 
   return stats;
