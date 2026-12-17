@@ -74,6 +74,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (body.missing_psa && !String(body.promised_submission_date ?? "").trim()) {
+      return NextResponse.json(
+        { error: "Please choose the promised submission date for the PSA Birth Certificate." },
+        { status: 400 }
+      );
+    }
+
     if (!body.privacy_accepted) {
       return NextResponse.json(
         { error: "You must accept the Data Privacy & Authenticity Disclaimer before submitting." },

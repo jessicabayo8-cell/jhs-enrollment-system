@@ -58,19 +58,20 @@ function SocialRegisterShell() {
 
       {/* Public Header (Zero Admin Login links) */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-md print:hidden">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-3.5">
+        <div className="h-1 w-full bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-500" />
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-3.5 py-3 sm:px-6 lg:px-10">
+          <div className="flex items-center gap-3 min-w-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/assets/school-logo.png"
               alt="Las Piñas CAA National High School Logo"
-              className="h-12 w-12 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs lg:h-14 lg:w-14"
+              className="h-11 w-11 shrink-0 rounded-full border border-slate-200 bg-white object-contain p-0.5 shadow-xs sm:h-12 sm:w-12 lg:h-14 lg:w-14"
             />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-700 lg:text-sm">
-                Las Piñas CAA National High School • Grades 7–10
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-extrabold uppercase tracking-wider text-blue-700 sm:text-xs lg:text-sm">
+                Las Piñas CAA National High School • SY 2026–2027
               </p>
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">
+              <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">
                 Official FB Post Enrollment Link
               </h1>
             </div>
@@ -78,7 +79,7 @@ function SocialRegisterShell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+      <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         {isMobile === null ? (
           <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white/95 p-8 text-center shadow-sm">
             <p className="text-sm font-semibold text-slate-600">

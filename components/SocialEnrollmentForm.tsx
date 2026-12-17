@@ -134,6 +134,18 @@ export default function SocialEnrollmentForm({
       return;
     }
 
+    if (form.missing_psa && !form.promised_submission_date) {
+      const msg =
+        "Please select the date when you can submit your child's PSA Birth Certificate.";
+      setError(msg);
+      toast({
+        type: "warning",
+        title: "PSA Submission Date Required",
+        message: msg,
+      });
+      return;
+    }
+
     if (!form.privacy_accepted) {
       const msg =
         "Please read and check the Data Privacy & Authenticity Disclaimer before submitting.";
@@ -176,26 +188,31 @@ export default function SocialEnrollmentForm({
   };
 
   const inputClass =
-    "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 lg:py-3 text-sm lg:text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
+    "min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 lg:py-3 text-sm lg:text-base text-slate-900 shadow-2xs placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
   const labelClass =
-    "mb-1.5 block text-xs lg:text-sm font-bold uppercase tracking-wide text-slate-700";
+    "mb-1.5 block text-[11px] sm:text-xs lg:text-sm font-bold uppercase tracking-wide text-slate-700";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="rounded-2xl border border-blue-200 bg-blue-50/95 p-4 text-sm text-blue-950 shadow-xs sm:p-5">
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-blue-700" />
-          <div>
-            <h2 className="text-base font-extrabold text-blue-900">
+    <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 p-4 text-white shadow-lg sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur-xs sm:h-11 sm:w-11">
+            <ShieldCheck className="h-6 w-6 text-emerald-300" />
+          </div>
+          <div className="min-w-0">
+            <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-100">
+              Verified Mobile Pre-Registration
+            </span>
+            <h2 className="mt-1.5 text-base font-extrabold leading-snug text-white sm:text-lg">
               Official Social Media Online Pre-Registration (Grades 7–10)
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-blue-800 sm:text-sm">
-              To prevent fake or spam registrations, this link requires a clear{" "}
-              <strong>Parent/Guardian Government Valid ID (Front &amp; Back)</strong>{" "}
-              and the learner&apos;s{" "}
-              <strong>PSA Birth Certificate</strong>. Your Enrollment Ticket
-              will be sent to your email for your scheduled verification at Las
-              Piñas CAA National High School.
+            <p className="mt-1 text-xs leading-relaxed text-blue-100 sm:text-sm">
+              To prevent fake registrations, please upload a{" "}
+              <strong className="text-white">
+                Parent/Guardian Valid Government ID (Front &amp; Back)
+              </strong>
+              . Your official Enrollment Ticket will be sent to your email for
+              your scheduled verification at Las Piñas CAA National High School.
             </p>
           </div>
         </div>
@@ -538,7 +555,7 @@ export default function SocialEnrollmentForm({
               <label className={labelClass}>
                 IS THE STUDENT PART OF PWD OR SNED?
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
                 {(
                   [
                     { value: "None", label: "No (Regular)" },
@@ -548,7 +565,7 @@ export default function SocialEnrollmentForm({
                 ).map((opt) => (
                   <label
                     key={opt.value}
-                    className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-center text-xs font-semibold transition sm:text-sm ${
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border px-2 py-2 text-center text-[11px] font-bold transition sm:px-3 sm:text-sm ${
                       form.pwd_sned === opt.value
                         ? "border-indigo-600 bg-indigo-50 text-indigo-800"
                         : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -652,7 +669,9 @@ export default function SocialEnrollmentForm({
                     onChange={(e) => {
                       const hasPsa = e.target.checked;
                       updateField("missing_psa", !hasPsa);
-                      if (!hasPsa) {
+                      if (hasPsa) {
+                        updateField("promised_submission_date", "");
+                      } else {
                         updateField("psa_page1", "");
                         updateField("psa_page2", "");
                         setHasPsaPage2(false);
@@ -666,12 +685,36 @@ export default function SocialEnrollmentForm({
                     </strong>
                     <span className="mt-0.5 block text-xs font-normal text-slate-600">
                       Tick this box if your child already has a PSA Birth
-                      Certificate (no need to upload if not ready right now; you
-                      will bring it on your scheduled school visit).
+                      Certificate (you will bring it on your scheduled school
+                      visit). If not yet available, choose your promised
+                      submission date below.
                     </span>
                   </span>
                 </label>
               </div>
+
+              {form.missing_psa && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-4">
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-amber-950">
+                    Promised Date to Submit PSA Birth Certificate{" "}
+                    <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={new Date().toISOString().slice(0, 10)}
+                    value={form.promised_submission_date}
+                    onChange={(e) =>
+                      updateField("promised_submission_date", e.target.value)
+                    }
+                    className="min-h-[46px] w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                  <p className="mt-1.5 text-[11px] text-amber-900">
+                    Select the date when you can bring your child&apos;s PSA
+                    Birth Certificate to school.
+                  </p>
+                </div>
+              )}
 
               {!form.missing_psa && (
                 <>
@@ -755,7 +798,7 @@ export default function SocialEnrollmentForm({
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-700 px-5 py-3.5 text-sm font-extrabold tracking-wide text-white shadow-lg transition hover:from-blue-800 hover:to-indigo-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <>
