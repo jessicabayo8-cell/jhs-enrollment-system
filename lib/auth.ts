@@ -57,22 +57,114 @@ function verifyPasswordHash(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, storedBuf);
 }
 
+function getAppsScriptUrlForAuth(): string {
+  return (
+    process.env.GOOGLE_APPS_SCRIPT_URL ||
+    getAppSetting("apps_script_url") ||
+    ""
+  ).trim();
+}
+
+let cloudAuthCache: {
+  adminPasswordHash: string;
+  adminSessionVersion: string;
+  fetchedAt: number;
+} | null = null;
+
+export async function syncCloudAdminAuth(forceRefresh = false): Promise<{
+  adminPasswordHash: string;
+  adminSessionVersion: string;
+}> {
+  const localHash = getAppSetting(ADMIN_HASH_KEY);
+  const localVer = getAppSetting(ADMIN_SESSION_VER_KEY) || "v1";
+  const url = getAppsScriptUrlForAuth();
+  if (!url) {
+    return { adminPasswordHash: localHash, adminSessionVersion: localVer };
+  }
+
+  if (
+    !forceRefresh &&
+    cloudAuthCache &&
+    Date.now() - cloudAuthCache.fetchedAt < 10_000
+  ) {
+    return {
+      adminPasswordHash: cloudAuthCache.adminPasswordHash || localHash,
+      adminSessionVersion: cloudAuthCache.adminSessionVersion || localVer,
+    };
+  }
+
+  try {
+    const res = await fetch(`${url}?action=get_admin_auth`, {
+      method: "GET",
+      redirect: "follow",
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      adminPasswordHash?: string;
+      adminSessionVersion?: string;
+    };
+    if (data.ok) {
+      const cloudHash = data.adminPasswordHash || "";
+      const cloudVer = data.adminSessionVersion || "";
+      if (cloudHash) setAppSetting(ADMIN_HASH_KEY, cloudHash);
+      if (cloudVer) setAppSetting(ADMIN_SESSION_VER_KEY, cloudVer);
+      cloudAuthCache = {
+        adminPasswordHash: cloudHash,
+        adminSessionVersion: cloudVer,
+        fetchedAt: Date.now(),
+      };
+      return {
+        adminPasswordHash: cloudHash || localHash,
+        adminSessionVersion: cloudVer || localVer,
+      };
+    }
+  } catch {
+    // Fall back to local SQLite
+  }
+  return { adminPasswordHash: localHash, adminSessionVersion: localVer };
+}
+
 export function getAdminSessionVersion(): string {
   return getAppSetting(ADMIN_SESSION_VER_KEY) || "v1";
 }
 
-export function setAdminPasswordByDeveloper(newPassword: string): void {
+export async function setAdminPasswordByDeveloper(
+  newPassword: string
+): Promise<void> {
   const hashed = hashPassword(newPassword);
   setAppSetting(ADMIN_HASH_KEY, hashed);
   // Immediately invalidate all existing regular Admin sessions
   const newVer = crypto.randomBytes(8).toString("hex");
   setAppSetting(ADMIN_SESSION_VER_KEY, newVer);
+  cloudAuthCache = {
+    adminPasswordHash: hashed,
+    adminSessionVersion: newVer,
+    fetchedAt: Date.now(),
+  };
+
+  const url = getAppsScriptUrlForAuth();
+  if (url) {
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_admin_auth",
+          adminPasswordHash: hashed,
+          adminSessionVersion: newVer,
+        }),
+        redirect: "follow",
+      });
+    } catch {
+      // Local SQLite is already updated
+    }
+  }
 }
 
-export function authenticateUser(
+export async function authenticateUser(
   identifier: string,
   password: string
-): { username: string; role: UserRole } | null {
+): Promise<{ username: string; role: UserRole } | null> {
   const normalizedId = identifier.trim().toLowerCase();
 
   // 1. Check System Developer (Super Admin)
@@ -89,15 +181,15 @@ export function authenticateUser(
     return null;
   }
 
-  // 2. Check regular Admin (uses developer-updated hash in DB if present, else env)
+  // 2. Check regular Admin (syncs from cloud PropertiesService so Vercel containers stay in sync)
   const creds = getConfiguredAdminCredentials();
   if (
     normalizedId === creds.username.toLowerCase() ||
     normalizedId === creds.email.toLowerCase()
   ) {
-    const customHash = getAppSetting(ADMIN_HASH_KEY);
-    if (customHash) {
-      return verifyPasswordHash(password, customHash)
+    const { adminPasswordHash } = await syncCloudAdminAuth(true);
+    if (adminPasswordHash) {
+      return verifyPasswordHash(password, adminPasswordHash)
         ? { username: creds.username, role: "admin" }
         : null;
     }
@@ -111,11 +203,11 @@ export function authenticateUser(
   return null;
 }
 
-export function verifyAdminCredentials(
+export async function verifyAdminCredentials(
   identifier: string,
   password: string
-): boolean {
-  return authenticateUser(identifier, password) !== null;
+): Promise<boolean> {
+  return (await authenticateUser(identifier, password)) !== null;
 }
 
 export function createSessionToken(
@@ -179,6 +271,7 @@ export async function getAdminSession(): Promise<{
   username: string;
   role: string;
 } | null> {
+  await syncCloudAdminAuth(false);
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
   return verifySessionToken(token);

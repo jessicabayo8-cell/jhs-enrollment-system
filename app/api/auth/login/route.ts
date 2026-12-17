@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const user = authenticateUser(identifier, password);
+    const user = await authenticateUser(identifier, password);
     if (!user) {
       return NextResponse.json(
         { error: "Invalid administrator or developer credentials." },

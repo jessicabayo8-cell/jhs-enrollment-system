@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    setAdminPasswordByDeveloper(newPassword);
+    await setAdminPasswordByDeveloper(newPassword);
     return NextResponse.json({
       success: true,
       message: "Admin password has been updated by System Developer.",

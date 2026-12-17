@@ -20,6 +20,16 @@ function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
 
+    // Action 0: Persist Admin Auth (password hash & session version) across serverless instances
+    if (data.action === "set_admin_auth") {
+      var props = PropertiesService.getScriptProperties();
+      props.setProperty("adminPasswordHash", String(data.adminPasswordHash || ""));
+      props.setProperty("adminSessionVersion", String(data.adminSessionVersion || "v1"));
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     // Action 1: Send Email Ticket (+ optional Kasunduan .docx attachment)
     if (data.action === "send_email") {
       var mailOpts = {
@@ -171,6 +181,17 @@ function doPost(e) {
 
 function doGet(e) {
   try {
+    if (e && e.parameter && e.parameter.action === "get_admin_auth") {
+      var props = PropertiesService.getScriptProperties();
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          adminPasswordHash: props.getProperty("adminPasswordHash") || "",
+          adminSessionVersion: props.getProperty("adminSessionVersion") || "",
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     var schoolYear = (e && e.parameter && e.parameter.schoolYear) || "SY 2026-2027";
     var rootName = schoolYear + " JHS Enrollment";
     var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
