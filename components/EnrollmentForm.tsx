@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import IdPhotoCapture from "./IdPhotoCapture";
 import { useFeedback } from "./FeedbackProvider";
+import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/formDraft";
 import type {
   EnrollmentFormPayload,
   EnrollmentRecord,
@@ -62,9 +63,12 @@ const INITIAL_FORM: EnrollmentFormPayload = {
   id_photo: "",
 };
 
+const DRAFT_KEY = "jhs_enrollment_draft_v1";
+
 export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const { toast } = useFeedback();
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_FORM);
+  const draftReadyRef = useRef(false);
   const [qrPrefilled, setQrPrefilled] = useState(false);
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null);
@@ -74,7 +78,18 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!draftReadyRef.current) return;
+    saveFormDraft(DRAFT_KEY, form);
+  }, [form]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
+    const saved = loadFormDraft<EnrollmentFormPayload>(DRAFT_KEY);
+    if (saved) {
+      setForm((prev) => ({ ...prev, ...saved }));
+    }
+    draftReadyRef.current = true;
+
     const params = new URLSearchParams(window.location.search);
     const token = params.get("qr_token");
 
@@ -257,6 +272,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
       }
 
       setForm(INITIAL_FORM);
+      clearFormDraft(DRAFT_KEY);
       const hasMissing = Boolean(
         data.enrollment?.missing_psa ||
           data.enrollment?.missing_sf9 ||

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import SmartDocumentCapture from "./SmartDocumentCapture";
 import { useFeedback } from "./FeedbackProvider";
+import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/formDraft";
 import type {
   EnrollmentFormPayload,
   EnrollmentRecord,
@@ -69,14 +70,36 @@ const INITIAL_SOCIAL_FORM: EnrollmentFormPayload = {
   privacy_accepted: false,
 };
 
+const SOCIAL_DRAFT_KEY = "jhs_social_enrollment_draft_v1";
+
 export default function SocialEnrollmentForm({
   onSubmitted,
 }: SocialEnrollmentFormProps) {
   const { toast } = useFeedback();
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_SOCIAL_FORM);
   const [hasPsaPage2, setHasPsaPage2] = useState(false);
+  const draftReadyRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = loadFormDraft<{
+      form?: Partial<EnrollmentFormPayload>;
+      hasPsaPage2?: boolean;
+    }>(SOCIAL_DRAFT_KEY);
+    if (saved?.form) {
+      setForm((prev) => ({ ...prev, ...saved.form }));
+    }
+    if (typeof saved?.hasPsaPage2 === "boolean") {
+      setHasPsaPage2(saved.hasPsaPage2);
+    }
+    draftReadyRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!draftReadyRef.current) return;
+    saveFormDraft(SOCIAL_DRAFT_KEY, { form, hasPsaPage2 });
+  }, [form, hasPsaPage2]);
 
   const UPPERCASE_FIELDS = new Set<keyof EnrollmentFormPayload>([
     "last_name",
@@ -172,6 +195,7 @@ export default function SocialEnrollmentForm({
 
       setForm(INITIAL_SOCIAL_FORM);
       setHasPsaPage2(false);
+      clearFormDraft(SOCIAL_DRAFT_KEY);
       toast({
         type: "success",
         title: "Registered via Official FB Post Link!",
