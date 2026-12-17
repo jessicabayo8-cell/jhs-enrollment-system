@@ -292,6 +292,14 @@ export function getEnrollmentById(id: number): EnrollmentRecord | null {
   return row ? mapRow(row) : null;
 }
 
+export function getEnrollmentByLrn(lrn: string): EnrollmentRecord | null {
+  const db = getDb();
+  const clean = lrn.trim();
+  if (!clean) return null;
+  const row = db.prepare(`SELECT * FROM enrollments WHERE lrn = ?`).get(clean);
+  return row ? mapRow(row) : null;
+}
+
 export function updateEnrollment(
   id: number,
   updates: Partial<

@@ -348,28 +348,32 @@ export default function RegistrarDashboard({
     }
   };
 
-  const handleDelete = async (id: number, name: string) => {
+  const handleDelete = async (id: number, lrn: string, name: string) => {
     const ok = await confirm({
       title: "Delete Enrollment Record?",
-      message: `Are you sure you want to permanently delete ${name}? This will also re-sort the 60-student batch tabs.`,
-      confirmLabel: "Delete Record",
+      message: `Are you sure you want to permanently delete ${name} (LRN: ${lrn})? This will remove them from Google Drive & Sheets and automatically fill/re-sort the 60-student batch lists.`,
+      confirmLabel: "Delete & Sync",
       tone: "danger",
     });
     if (!ok) return;
 
-    const res = await fetch(`/api/enrollments/${id}`, { method: "DELETE" });
+    const res = await fetch(
+      `/api/enrollments/${id}?lrn=${encodeURIComponent(lrn)}`,
+      { method: "DELETE" }
+    );
     if (res.ok) {
       toast({
         type: "success",
-        title: "Deleted Successfully!",
-        message: `Removed ${name} and re-balanced batch tabs.`,
+        title: "Deleted & Synced to Drive!",
+        message: `Removed ${name} from database, Drive, and Sheets, and re-balanced batch lists.`,
       });
       fetchDashboard();
     } else {
+      const errData = await res.json().catch(() => ({}));
       toast({
         type: "error",
         title: "Delete Failed",
-        message: "Could not delete enrollment record.",
+        message: errData.error || "Could not delete enrollment record.",
       });
     }
   };
@@ -1060,6 +1064,7 @@ export default function RegistrarDashboard({
                                     onClick={() =>
                                       handleDelete(
                                         r.id,
+                                        r.lrn,
                                         `${r.last_name}, ${r.first_name}`
                                       )
                                     }
@@ -1372,6 +1377,7 @@ export default function RegistrarDashboard({
                                         onClick={() =>
                                           handleDelete(
                                             r.id,
+                                            r.lrn,
                                             `${r.last_name}, ${r.first_name}`
                                           )
                                         }

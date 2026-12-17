@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/auth";
 import {
   deleteEnrollment,
   getEnrollmentById,
+  getEnrollmentByLrn,
   updateEnrollment,
 } from "@/lib/db";
 import {
@@ -95,7 +96,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getAdminSession();
@@ -108,23 +109,27 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
   }
 
+  const lrnParam = new URL(request.url).searchParams.get("lrn") ?? "";
   await restoreEnrollmentsIfEmpty();
-  const existing = getEnrollmentById(numericId);
+  const existing =
+    (lrnParam ? getEnrollmentByLrn(lrnParam) : null) ??
+    getEnrollmentById(numericId);
+
   if (!existing) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
-  const deleted = deleteEnrollment(numericId);
+  const deleted = deleteEnrollment(existing.id);
   if (!deleted) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
-  try {
-    await deleteStudentFromDrive(existing);
-    await syncEnrollmentDriveAndSheets();
-  } catch (syncErr) {
-    console.error("Auto-sync after DELETE failed:", syncErr);
-  }
+  await deleteStudentFromDrive(existing);
+  const syncSummary = await syncEnrollmentDriveAndSheets();
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({
+    success: true,
+    deletedLrn: existing.lrn,
+    syncSummary,
+  });
 }
