@@ -26,7 +26,34 @@ interface SmartDocumentCaptureProps {
   onChange: (dataUrl: string) => void;
 }
 
-const REQUIRED_STEADY_FRAMES = 5;
+const REQUIRED_STEADY_FRAMES = 4;
+
+// Shared singleton Tesseract worker for fast repeated OCR verification
+let ocrWorkerPromise: Promise<import("tesseract.js").Worker> | null = null;
+let ocrQueue: Promise<unknown> = Promise.resolve();
+
+function getOcrWorker(): Promise<import("tesseract.js").Worker> {
+  if (!ocrWorkerPromise) {
+    ocrWorkerPromise = (async () => {
+      const { createWorker } = await import("tesseract.js");
+      return await createWorker("eng");
+    })().catch((err) => {
+      ocrWorkerPromise = null;
+      throw err;
+    });
+  }
+  return ocrWorkerPromise;
+}
+
+function runFastOcr(imageSource: string | HTMLCanvasElement): Promise<string> {
+  const task = ocrQueue.then(async () => {
+    const worker = await getOcrWorker();
+    const res = await worker.recognize(imageSource);
+    return res?.data?.text || "";
+  });
+  ocrQueue = task.catch(() => {});
+  return task;
+}
 
 const ID_TYPE_KEYWORDS: Record<ParentIdType, string[]> = {
   "PRC ID": [
@@ -207,7 +234,7 @@ function analyzeImageData(
   const brightness = count > 0 ? sumLum / count : 0;
   const sharpness = edgeCount > 0 ? edgeSum / edgeCount : 0;
 
-  if (brightness < 55) {
+  if (brightness < 40) {
     return {
       ok: false,
       hint: "Madilim ang kuha — buksan ang ilaw (lit light) o lumipat sa maliwanag.",
@@ -216,7 +243,7 @@ function analyzeImageData(
       lumaBuffer,
     };
   }
-  if (brightness > 238) {
+  if (brightness > 245) {
     return {
       ok: false,
       hint: "Sobrang silaw/liwanag — iwasan ang glare ng ilaw.",
@@ -225,7 +252,7 @@ function analyzeImageData(
       lumaBuffer,
     };
   }
-  if (sharpness < 8.8) {
+  if (sharpness < 4.2) {
     return {
       ok: false,
       hint: "Malabo o hindi nakatapat — ilagay nang maayos sa loob ng box, clean surface, at i-steady.",
@@ -350,13 +377,21 @@ export default function SmartDocumentCapture({
         outCtx.drawImage(img, 0, 0, outCanvas.width, outCanvas.height);
         const finalUrl = outCanvas.toDataURL("image/jpeg", 0.9);
 
-        // Strict OCR Document & ID Type Authenticity Check
+        // Strict OCR Document & ID Type Authenticity Check (fast 760px grayscale canvas + cached worker)
         setVerifyingOcr(true);
         setValidationError(null);
         try {
-          const { recognize } = await import("tesseract.js");
-          const result = await recognize(finalUrl, "eng");
-          const ocrText = result?.data?.text || "";
+          const ocrMax = 760;
+          const ocrScale = Math.min(1, ocrMax / Math.max(img.width, img.height));
+          const ocrCanvas = document.createElement("canvas");
+          ocrCanvas.width = Math.max(320, Math.round(img.width * ocrScale));
+          ocrCanvas.height = Math.max(200, Math.round(img.height * ocrScale));
+          const ocrCtx = ocrCanvas.getContext("2d");
+          if (ocrCtx) {
+            ocrCtx.filter = "grayscale(100%) contrast(125%)";
+            ocrCtx.drawImage(img, 0, 0, ocrCanvas.width, ocrCanvas.height);
+          }
+          const ocrText = await runFastOcr(ocrCtx ? ocrCanvas : finalUrl);
           const check = verifyOcrText(ocrText, mode, side, expectedIdType);
           if (!check.valid) {
             setValidationError(check.reason || "Document verification failed.");
@@ -428,29 +463,32 @@ export default function SmartDocumentCapture({
 
     analyzerTimerRef.current = setInterval(() => {
       const video = videoRef.current;
-      if (!video || video.videoWidth === 0) return;
+      if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
 
-      const sampleW = 180;
-      const sampleH = mode === "id" ? 114 : 230;
+      const sampleW = 200;
+      const sampleH = mode === "id" ? 126 : 250;
       const canvas = document.createElement("canvas");
       canvas.width = sampleW;
       canvas.height = sampleH;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      // Sample center region of video
+      // Sample center region of video safely for both portrait and landscape streams
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      const cropW = vw * 0.78;
-      const cropH =
-        mode === "id" ? cropW / 1.58 : Math.min(vh * 0.85, cropW * 1.3);
+      let cropW = vw * 0.78;
+      let cropH = mode === "id" ? cropW / 1.58 : cropW * 1.3;
+      if (cropH > vh * 0.85) {
+        cropH = vh * 0.85;
+        cropW = mode === "id" ? Math.min(vw * 0.9, cropH * 1.58) : cropH / 1.3;
+      }
       const sx = Math.max(0, (vw - cropW) / 2);
       const sy = Math.max(0, (vh - cropH) / 2);
 
       ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, sampleW, sampleH);
       const q = analyzeImageData(ctx, sampleW, sampleH);
 
-      // Check frame-to-frame steadiness so it doesn't fast-capture while moving
+      // Check frame-to-frame steadiness with mobile micro-shake tolerance
       let isSteady = true;
       if (prevLumaRef.current && prevLumaRef.current.length === q.lumaBuffer.length) {
         let diffSum = 0;
@@ -458,23 +496,23 @@ export default function SmartDocumentCapture({
           diffSum += Math.abs(q.lumaBuffer[i] - prevLumaRef.current[i]);
         }
         const avgDiff = diffSum / q.lumaBuffer.length;
-        if (avgDiff > 8.5) {
+        if (avgDiff > 14) {
           isSteady = false;
         }
       }
       prevLumaRef.current = q.lumaBuffer;
 
       if (!q.ok) {
-        goodFramesRef.current = 0;
-        setSteadyCount(0);
+        goodFramesRef.current = Math.max(0, goodFramesRef.current - 1);
+        setSteadyCount(goodFramesRef.current);
         setIsFrameValid(false);
         setLiveHint(q.hint);
         return;
       }
 
       if (!isSteady) {
-        goodFramesRef.current = 0;
-        setSteadyCount(0);
+        goodFramesRef.current = Math.max(0, goodFramesRef.current - 1);
+        setSteadyCount(goodFramesRef.current);
         setIsFrameValid(false);
         setLiveHint("Gumagalaw ang camera — hawakan nang steady sa loob ng box.");
         return;
@@ -490,7 +528,7 @@ export default function SmartDocumentCapture({
       if (goodFramesRef.current >= REQUIRED_STEADY_FRAMES) {
         captureFromVideo();
       }
-    }, 380);
+    }, 350);
   }, [captureFromVideo, mode]);
 
   const handleAllowCamera = async (
@@ -530,6 +568,8 @@ export default function SmartDocumentCapture({
     }
 
     setRequestingCam(true);
+    // Pre-warm OCR worker in background so verification right after capture is fast
+    getOcrWorker().catch(() => {});
     try {
       let stream: MediaStream;
       try {
