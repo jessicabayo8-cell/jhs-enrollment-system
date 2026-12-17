@@ -36,6 +36,8 @@ function doPost(e) {
         to: data.to,
         subject: data.subject,
         htmlBody: data.htmlBody,
+        name: data.senderName || "Las Piñas CAA National High School Registrar",
+        replyTo: data.replyTo || "320302@deped.gov.ph",
       };
       if (data.attachmentBase64 && data.attachmentFilename) {
         mailOpts.attachments = [

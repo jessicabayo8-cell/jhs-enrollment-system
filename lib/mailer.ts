@@ -205,6 +205,8 @@ export async function sendEnrollmentTicketEmail(
           to: record.guardian_email,
           subject,
           htmlBody: html,
+          senderName: "Las Piñas CAA National High School Registrar",
+          replyTo: "320302@deped.gov.ph",
           attachmentBase64: kasunduanBuffer
             ? kasunduanBuffer.toString("base64")
             : undefined,
