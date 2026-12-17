@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as {
       token?: string;
+      pin?: string;
       submitted_psa?: boolean;
       submitted_sf9?: boolean;
       submitted_good_moral?: boolean;
@@ -59,6 +60,16 @@ export async function POST(request: NextRequest) {
     const check = verifyDocVerifyToken(body.token);
     if (!check.valid) {
       return NextResponse.json({ error: check.message }, { status: 400 });
+    }
+
+    if (!body.pin || String(body.pin).trim() !== check.data.pin) {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid 6-digit School Desk PIN. Ask the Adviser or School Registrar for the verification PIN.",
+        },
+        { status: 403 }
+      );
     }
 
     await restoreEnrollmentsIfEmpty();

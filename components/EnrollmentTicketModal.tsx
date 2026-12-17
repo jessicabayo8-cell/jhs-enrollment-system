@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  Copy,
   FileText,
   Mail,
   Printer,
@@ -31,7 +30,6 @@ export default function EnrollmentTicketModal({
 }: EnrollmentTicketModalProps) {
   const { toast } = useFeedback();
   const [resending, setResending] = useState(false);
-  const [copyingLink, setCopyingLink] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(
     emailDetail ?? null
   );
@@ -42,45 +40,6 @@ export default function EnrollmentTicketModal({
     record.id_photo,
     record.drive_photo_url
   );
-
-  const handleCopyVerifyLink = async (which: "parent" | "registrar") => {
-    setCopyingLink(true);
-    try {
-      const res = await fetch(
-        `/api/enrollments/${record.id}/verify-links?ticket=${encodeURIComponent(
-          record.ticket_code
-        )}`
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        toast({
-          type: "error",
-          title: "Link Error",
-          message: data.error || "Could not generate verification link.",
-        });
-        return;
-      }
-      const targetUrl =
-        which === "parent" ? data.parentVerifyUrl : data.registrarVerifyUrl;
-      await navigator.clipboard.writeText(targetUrl);
-      toast({
-        type: "success",
-        title:
-          which === "parent"
-            ? "Parent Confirm Link Copied"
-            : "Registrar Verify Link Copied",
-        message: "Opening this link will automatically update status to ENROLLED.",
-      });
-    } catch {
-      toast({
-        type: "error",
-        title: "Network Error",
-        message: "Failed to copy verification link.",
-      });
-    } finally {
-      setCopyingLink(false);
-    }
-  };
 
   const fullName = [
     `${record.last_name},`,
@@ -362,27 +321,16 @@ export default function EnrollmentTicketModal({
             {(record.missing_psa ||
               record.missing_sf9 ||
               record.missing_good_moral) && (
-              <>
-                <button
-                  type="button"
-                  disabled={copyingLink}
-                  onClick={() => handleCopyVerifyLink("parent")}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy Parent Link
-                </button>
-                <a
-                  href={`/api/enrollments/${record.id}/kasunduan?ticket=${encodeURIComponent(
-                    record.ticket_code
-                  )}`}
-                  download
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Download Kasunduan (.docx)
-                </a>
-              </>
+              <a
+                href={`/api/enrollments/${record.id}/kasunduan?ticket=${encodeURIComponent(
+                  record.ticket_code
+                )}`}
+                download
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Download Kasunduan (.docx)
+              </a>
             )}
             <button
               type="button"

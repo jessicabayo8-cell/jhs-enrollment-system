@@ -8,6 +8,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   await connection();
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { id } = await context.params;
   const numericId = Number(id);
   if (!Number.isInteger(numericId) || numericId <= 0) {
@@ -19,30 +24,29 @@ export async function GET(
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
 
-  const session = await getAdminSession();
-  const ticketParam = new URL(request.url).searchParams.get("ticket");
-  if (!session && ticketParam !== record.ticket_code) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const origin = new URL(request.url).origin;
-  const parentToken = createDocVerifyToken(
+  const parentIssued = createDocVerifyToken(
     record.id,
     record.ticket_code,
-    "parent"
+    "parent",
+    15
   );
-  const registrarToken = createDocVerifyToken(
+  const registrarIssued = createDocVerifyToken(
     record.id,
     record.ticket_code,
-    "registrar"
+    "registrar",
+    15
   );
 
   return NextResponse.json({
     parentVerifyUrl: `${origin}/verify-docs?token=${encodeURIComponent(
-      parentToken
+      parentIssued.token
     )}`,
+    parentPin: parentIssued.pin,
     registrarVerifyUrl: `${origin}/verify-docs?token=${encodeURIComponent(
-      registrarToken
+      registrarIssued.token
     )}`,
+    registrarPin: registrarIssued.pin,
+    expiresInMinutes: 15,
   });
 }

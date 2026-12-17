@@ -192,20 +192,23 @@ export interface DocVerifyTokenPayload {
   enrollmentId: number;
   ticketCode: string;
   role: "parent" | "registrar";
+  pin: string;
   exp: number;
 }
 
 export function createDocVerifyToken(
   enrollmentId: number,
   ticketCode: string,
-  role: "parent" | "registrar"
-): string {
-  // Valid for 90 days so parents/registrars can complete requirement follow-up
-  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 90;
+  role: "parent" | "registrar",
+  expiresInMinutes = 15
+): { token: string; pin: string; expiresAt: string } {
+  const exp = Math.floor(Date.now() / 1000) + expiresInMinutes * 60;
+  const pin = String(crypto.randomInt(100000, 999999));
   const payloadObj: DocVerifyTokenPayload = {
     enrollmentId,
     ticketCode,
     role,
+    pin,
     exp,
   };
   const payload = Buffer.from(JSON.stringify(payloadObj), "utf-8").toString(
@@ -215,7 +218,11 @@ export function createDocVerifyToken(
     .createHmac("sha256", getSecret())
     .update(`docverify:${payload}`)
     .digest("base64url");
-  return `${payload}.${sig}`;
+  return {
+    token: `${payload}.${sig}`,
+    pin,
+    expiresAt: new Date(exp * 1000).toISOString(),
+  };
 }
 
 export function verifyDocVerifyToken(

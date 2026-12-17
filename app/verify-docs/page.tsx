@@ -42,6 +42,7 @@ function VerifyDocsInner() {
   const [submittedPsa, setSubmittedPsa] = useState(false);
   const [submittedSf9, setSubmittedSf9] = useState(false);
   const [submittedGoodMoral, setSubmittedGoodMoral] = useState(false);
+  const [deskPin, setDeskPin] = useState("");
 
   useEffect(() => {
     if (!token) {
@@ -74,6 +75,7 @@ function VerifyDocsInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           token,
+          pin: deskPin.trim(),
           verify_all: verifyAll,
           submitted_psa: submittedPsa,
           submitted_sf9: submittedSf9,
@@ -234,10 +236,39 @@ function VerifyDocsInner() {
                   </div>
                 )}
 
+                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                  <label
+                    htmlFor="desk_pin"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-blue-900"
+                  >
+                    6-Digit School Desk Verification PIN{" "}
+                    <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="desk_pin"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    value={deskPin}
+                    onChange={(e) =>
+                      setDeskPin(e.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="Enter 6-digit PIN from Adviser / Registrar"
+                    className="w-full rounded-lg border border-blue-300 bg-white px-3.5 py-2.5 font-mono text-base font-bold tracking-widest text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-blue-800">
+                    For security, only School Personnel at the Registrar/Adviser
+                    desk can provide this 15-minute PIN after physical
+                    submission.
+                  </p>
+                </div>
+
                 <button
                   type="button"
                   disabled={
                     submitting ||
+                    deskPin.trim().length !== 6 ||
                     (role === "parent" &&
                       !submittedPsa &&
                       !submittedSf9 &&

@@ -83,14 +83,13 @@ export default function RegistrarDashboard({
       }
       const url =
         which === "parent" ? data.parentVerifyUrl : data.registrarVerifyUrl;
+      const pin = which === "parent" ? data.parentPin : data.registrarPin;
       await navigator.clipboard.writeText(url);
       toast({
         type: "success",
-        title:
-          which === "parent"
-            ? "Parent Link Copied"
-            : "Registrar Verify Link Copied",
-        message: "Opening this link updates the student's status to ENROLLED.",
+        title: `Desk Verify Link Copied (PIN: ${pin})`,
+        message: `Valid for ${data.expiresInMinutes} mins. Give PIN ${pin} only when the parent is physically at school.`,
+        durationMs: 10000,
       });
     } catch {
       toast({
