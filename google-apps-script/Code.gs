@@ -30,6 +30,18 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Action 0b: Store temporary Photo Op session image (30-min cache) for cross-device sync
+    if (data.action === "save_photo_session") {
+      var cache = CacheService.getScriptCache();
+      var sid = String(data.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (sid && data.id_photo) {
+        cache.put("photo_" + sid, String(data.id_photo), 1800);
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     // Action 1: Send Email Ticket (+ optional Kasunduan .docx attachment)
     if (data.action === "send_email") {
       var mailOpts = {
@@ -243,6 +255,15 @@ function doGet(e) {
           adminPasswordHash: props.getProperty("adminPasswordHash") || "",
           adminSessionVersion: props.getProperty("adminSessionVersion") || "",
         })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (e && e.parameter && e.parameter.action === "get_photo_session") {
+      var cache = CacheService.getScriptCache();
+      var sid = String(e.parameter.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      var photo = sid ? cache.get("photo_" + sid) || "" : "";
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, id_photo: photo })
       ).setMimeType(ContentService.MimeType.JSON);
     }
 

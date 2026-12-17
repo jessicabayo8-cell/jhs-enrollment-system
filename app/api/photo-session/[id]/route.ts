@@ -1,0 +1,168 @@
+import { NextRequest, NextResponse } from "next/server";
+import { verifyPhotoSessionToken } from "@/lib/auth";
+import { getAppSetting, getPhotoSession, upsertPhotoSession } from "@/lib/db";
+
+function getAppsScriptUrl(): string {
+  return (
+    process.env.GOOGLE_APPS_SCRIPT_URL || getAppSetting("apps_script_url") || ""
+  );
+}
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const cleanId = id.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!cleanId) {
+    return NextResponse.json({ error: "Invalid session ID." }, { status: 400 });
+  }
+
+  const infoToken = request.nextUrl.searchParams.get("info") || undefined;
+  let studentInfo: {
+    studentName?: string;
+    lrn?: string;
+    gradeLevel?: string;
+    sex?: string;
+  } | null = null;
+
+  if (infoToken) {
+    const verified = verifyPhotoSessionToken(infoToken);
+    if (!verified.valid) {
+      return NextResponse.json({ error: verified.message }, { status: 401 });
+    }
+    if (verified.data.sessionId !== cleanId) {
+      return NextResponse.json(
+        { error: "Photo session mismatch." },
+        { status: 403 }
+      );
+    }
+    studentInfo = {
+      studentName: verified.data.studentName,
+      lrn: verified.data.lrn,
+      gradeLevel: verified.data.gradeLevel,
+      sex: verified.data.sex,
+    };
+  }
+
+  const local = getPhotoSession(cleanId);
+  let idPhoto = local?.id_photo || "";
+
+  if (!studentInfo && local?.student_info) {
+    try {
+      studentInfo = JSON.parse(local.student_info);
+    } catch {
+      studentInfo = null;
+    }
+  }
+
+  if (!idPhoto) {
+    const appsScriptUrl = getAppsScriptUrl();
+    if (appsScriptUrl) {
+      try {
+        const res = await fetch(
+          `${appsScriptUrl}?action=get_photo_session&sessionId=${encodeURIComponent(cleanId)}`,
+          { method: "GET", redirect: "follow" }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            id_photo?: string;
+          };
+          if (data.ok && data.id_photo) {
+            idPhoto = data.id_photo;
+            upsertPhotoSession(
+              cleanId,
+              studentInfo ? JSON.stringify(studentInfo) : "{}",
+              idPhoto
+            );
+          }
+        }
+      } catch {
+        // Gracefully ignore if Apps Script doesn't have get_photo_session yet
+      }
+    }
+  }
+
+  return NextResponse.json({
+    ok: true,
+    sessionId: cleanId,
+    studentInfo,
+    hasPhoto: Boolean(idPhoto),
+    id_photo: idPhoto,
+  });
+}
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const cleanId = id.replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!cleanId) {
+      return NextResponse.json(
+        { error: "Invalid session ID." },
+        { status: 400 }
+      );
+    }
+
+    const body = (await request.json()) as {
+      token?: string;
+      id_photo?: string;
+    };
+
+    const verified = verifyPhotoSessionToken(body.token);
+    if (!verified.valid) {
+      return NextResponse.json({ error: verified.message }, { status: 401 });
+    }
+    if (verified.data.sessionId !== cleanId) {
+      return NextResponse.json(
+        { error: "Photo session mismatch." },
+        { status: 403 }
+      );
+    }
+
+    if (!body.id_photo || !String(body.id_photo).startsWith("data:image/")) {
+      return NextResponse.json(
+        { error: "Valid cropped School ID photo is required." },
+        { status: 400 }
+      );
+    }
+
+    const studentInfoJson = JSON.stringify({
+      studentName: verified.data.studentName,
+      lrn: verified.data.lrn,
+      gradeLevel: verified.data.gradeLevel,
+      sex: verified.data.sex,
+    });
+
+    upsertPhotoSession(cleanId, studentInfoJson, body.id_photo);
+
+    const appsScriptUrl = getAppsScriptUrl();
+    if (appsScriptUrl) {
+      try {
+        await fetch(appsScriptUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_photo_session",
+            sessionId: cleanId,
+            id_photo: body.id_photo,
+          }),
+          redirect: "follow",
+        });
+      } catch {
+        // Non-fatal if Apps Script not updated yet
+      }
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("POST /api/photo-session/[id] error:", error);
+    return NextResponse.json(
+      { error: "Failed to sync photo to enrollment form." },
+      { status: 500 }
+    );
+  }
+}

@@ -114,6 +114,16 @@ function getDb(): DatabaseSync {
     }
   }
 
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS photo_sessions (
+      session_id TEXT PRIMARY KEY,
+      student_info TEXT NOT NULL DEFAULT '{}',
+      id_photo TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
   dbInstance = db;
   return db;
 }
@@ -608,4 +618,39 @@ export function getEnrollmentStats(): EnrollmentStats {
   }
 
   return stats;
+}
+
+export function upsertPhotoSession(
+  sessionId: string,
+  studentInfoJson: string,
+  idPhoto: string
+): void {
+  const db = getDb();
+  // Clean up sessions older than 3 hours
+  db.prepare(
+    `DELETE FROM photo_sessions WHERE updated_at < datetime('now', '-3 hours')`
+  ).run();
+
+  db.prepare(
+    `INSERT INTO photo_sessions (session_id, student_info, id_photo, updated_at)
+     VALUES (?, ?, ?, datetime('now'))
+     ON CONFLICT(session_id) DO UPDATE SET
+       student_info = CASE WHEN excluded.student_info != '{}' THEN excluded.student_info ELSE photo_sessions.student_info END,
+       id_photo = CASE WHEN excluded.id_photo != '' THEN excluded.id_photo ELSE photo_sessions.id_photo END,
+       updated_at = datetime('now')`
+  ).run(sessionId, studentInfoJson, idPhoto);
+}
+
+export function getPhotoSession(
+  sessionId: string
+): { session_id: string; student_info: string; id_photo: string } | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT session_id, student_info, id_photo FROM photo_sessions WHERE session_id = ?`
+    )
+    .get(sessionId) as
+    | { session_id: string; student_info: string; id_photo: string }
+    | undefined;
+  return row ?? null;
 }

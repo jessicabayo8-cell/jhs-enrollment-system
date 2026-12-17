@@ -4,9 +4,12 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   Check,
+  Copy,
   Maximize2,
+  QrCode,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   SwitchCamera,
   Trash2,
@@ -14,11 +17,22 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
+import QRCode from "qrcode";
 import { useFeedback } from "./FeedbackProvider";
+
+export interface StudentPhotoInfo {
+  studentName?: string;
+  lrn?: string;
+  gradeLevel?: string;
+  sex?: string;
+}
 
 interface IdPhotoCaptureProps {
   value: string;
   onChange: (dataUrl: string) => void;
+  defaultFacingMode?: "user" | "environment";
+  hideRemoteQr?: boolean;
+  studentInfo?: StudentPhotoInfo;
 }
 
 // Standard School ID Portrait (4:5 ratio) exported at high resolution
@@ -38,6 +52,9 @@ interface FaceDetectorLike {
 export default function IdPhotoCapture({
   value,
   onChange,
+  defaultFacingMode = "user",
+  hideRemoteQr = false,
+  studentInfo,
 }: IdPhotoCaptureProps) {
   const { toast, confirm } = useFeedback();
 
@@ -47,7 +64,16 @@ export default function IdPhotoCapture({
 
   const [cameraActive, setCameraActive] = useState(false);
   const [requestingCam, setRequestingCam] = useState(false);
-  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [facingMode, setFacingMode] = useState<"user" | "environment">(
+    defaultFacingMode
+  );
+  const [remoteQrOpen, setRemoteQrOpen] = useState(false);
+  const [creatingRemote, setCreatingRemote] = useState(false);
+  const [remoteSession, setRemoteSession] = useState<{
+    sessionId: string;
+    url: string;
+    qrDataUrl: string;
+  } | null>(null);
   const [cameraStatus, setCameraStatus] = useState<{
     kind: "denied" | "insecure" | "error";
     message: string;
@@ -82,6 +108,84 @@ export default function IdPhotoCapture({
       stopCamera();
     };
   }, [stopCamera]);
+
+  // Poll remote mobile photo capture session until synced
+  useEffect(() => {
+    if (!remoteQrOpen || !remoteSession?.sessionId) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(
+          `/api/photo-session/${encodeURIComponent(remoteSession.sessionId)}`
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          hasPhoto?: boolean;
+          id_photo?: string;
+        };
+        if (data.hasPhoto && data.id_photo) {
+          onChange(data.id_photo);
+          setRemoteQrOpen(false);
+          setRemoteSession(null);
+          toast({
+            type: "success",
+            title: "School ID Photo Synced!",
+            message:
+              "Photo from mobile camera has been automatically attached to this form.",
+          });
+        }
+      } catch {
+        // Ignore transient network errors while polling
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [remoteQrOpen, remoteSession, onChange, toast]);
+
+  const handleOpenRemoteQr = async () => {
+    setCreatingRemote(true);
+    try {
+      const res = await fetch("/api/photo-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentName: studentInfo?.studentName || "",
+          lrn: studentInfo?.lrn || "",
+          gradeLevel: studentInfo?.gradeLevel || "",
+          sex: studentInfo?.sex || "",
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        sessionId?: string;
+        token?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.sessionId || !data.token) {
+        toast({
+          type: "error",
+          title: "QR Session Error",
+          message: data.error || "Could not generate mobile photo link.",
+        });
+        return;
+      }
+
+      const url = `${window.location.origin}/photo-capture/${data.sessionId}?info=${encodeURIComponent(
+        data.token
+      )}`;
+      const qrDataUrl = await QRCode.toDataURL(url, { width: 220, margin: 2 });
+      setRemoteSession({ sessionId: data.sessionId, url, qrDataUrl });
+      setRemoteQrOpen(true);
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to create mobile photo QR session.",
+      });
+    } finally {
+      setCreatingRemote(false);
+    }
+  };
 
   const requestCameraWithFallback = async (
     mode: "user" | "environment"
@@ -690,7 +794,78 @@ export default function IdPhotoCapture({
               <Upload className="h-4 w-4 text-blue-600" />
               Upload / Native Camera
             </button>
+
+            {!hideRemoteQr && (
+              <button
+                type="button"
+                disabled={creatingRemote}
+                onClick={handleOpenRemoteQr}
+                className="flex items-center justify-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:opacity-60"
+              >
+                {creatingRemote ? (
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                ) : (
+                  <QrCode className="h-4 w-4 text-indigo-700" />
+                )}
+                Take Photo via Phone (QR / Link)
+              </button>
+            )}
           </div>
+
+          {remoteQrOpen && remoteSession && (
+            <div className="mt-2 w-full rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-center">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
+                  <Smartphone className="h-4 w-4" /> Scan on Any Phone Camera
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRemoteQrOpen(false)}
+                  className="rounded-md p-1 text-slate-500 hover:bg-white"
+                  aria-label="Close QR panel"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {studentInfo?.studentName && (
+                <p className="mb-2 truncate text-[11px] font-bold text-indigo-800">
+                  For: {studentInfo.studentName}
+                </p>
+              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={remoteSession.qrDataUrl}
+                alt="Mobile Photo Capture QR"
+                className="mx-auto h-40 w-40 rounded-lg border border-indigo-200 bg-white p-1.5 shadow-xs"
+              />
+              <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-indigo-700">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                Waiting for photographer to sync photo...
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(remoteSession.url);
+                    toast({
+                      type: "success",
+                      title: "Link Copied!",
+                      message: "Send this link to the photographer's cellphone.",
+                    });
+                  } catch {
+                    toast({
+                      type: "info",
+                      title: "Copy Link",
+                      message: remoteSession.url,
+                    });
+                  }
+                }}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100"
+              >
+                <Copy className="h-3 w-3" /> Copy Photo Link
+              </button>
+            </div>
+          )}
 
           {value && (
             <button
@@ -709,7 +884,7 @@ export default function IdPhotoCapture({
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        capture="user"
+        capture={defaultFacingMode}
         onChange={handleFileChange}
         className="hidden"
       />

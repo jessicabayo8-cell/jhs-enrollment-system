@@ -471,6 +471,19 @@ export default function AdminEditModal({
             <IdPhotoCapture
               value={form.id_photo}
               onChange={(photo) => setForm({ ...form, id_photo: photo })}
+              studentInfo={{
+                studentName: [
+                  form.last_name ? `${form.last_name},` : "",
+                  form.first_name,
+                  form.middle_name,
+                  form.extension,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+                lrn: form.lrn,
+                gradeLevel: form.grade_level,
+                sex: form.sex,
+              }}
             />
           </div>
 

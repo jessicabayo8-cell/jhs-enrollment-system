@@ -888,6 +888,19 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
             <IdPhotoCapture
               value={form.id_photo}
               onChange={(photo) => updateField("id_photo", photo)}
+              studentInfo={{
+                studentName: [
+                  form.last_name ? `${form.last_name},` : "",
+                  form.first_name,
+                  form.middle_name,
+                  form.extension,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+                lrn: form.lrn,
+                gradeLevel: form.grade_level,
+                sex: form.sex,
+              }}
             />
 
             <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-blue-900">
