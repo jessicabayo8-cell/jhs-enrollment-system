@@ -341,7 +341,10 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
  * organizes Drive folders & uploads student ID photos, Kasunduan .docx, and Batch Roster .docx,
  * and syncs Google Sheets tabs.
  */
-export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> {
+export async function syncEnrollmentDriveAndSheets(options?: {
+  onlyRecordId?: number;
+  skipRosterDocx?: boolean;
+}): Promise<DriveSyncSummary> {
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
 
@@ -372,7 +375,11 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
       base64: string;
     }> = [];
 
-    for (const record of allRecords) {
+    const targetRecords = options?.onlyRecordId
+      ? allRecords.filter((r) => r.id === options.onlyRecordId)
+      : allRecords;
+
+    for (const record of targetRecords) {
       const subPath = getTargetSubfolderName(record);
       if (record.id_photo && !record.drive_photo_id.startsWith("gdrive:")) {
         const buf = dataUrlToBuffer(record.id_photo);
@@ -406,17 +413,19 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
       }
     }
 
-    for (const group of tabGroups) {
-      const rBuf = await generateBatchRosterDocx(group);
-      filesPayload.push({
-        kind: "doc",
-        folderPath: "Batch Rosters",
-        filename: `${sanitizeFilename(group.tabName)}_Roster.docx`,
-        mimeType: DOCX_MIME,
-        base64: rBuf.toString("base64"),
-      });
+    if (!options?.skipRosterDocx) {
+      for (const group of tabGroups) {
+        const rBuf = await generateBatchRosterDocx(group);
+        filesPayload.push({
+          kind: "doc",
+          folderPath: "Batch Rosters",
+          filename: `${sanitizeFilename(group.tabName)}_Roster.docx`,
+          mimeType: DOCX_MIME,
+          base64: rBuf.toString("base64"),
+        });
+      }
+      foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/Batch Rosters`);
     }
-    foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/Batch Rosters`);
 
     const tabsPayload = tabGroups.map((group) => ({
       tabName: group.tabName,
