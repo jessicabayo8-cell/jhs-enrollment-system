@@ -146,9 +146,17 @@ function EnrollmentAppShell() {
 
             {adminUser && (
               <div className="flex items-center gap-2">
-                <span className="hidden items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 md:inline-flex">
+                <span
+                  className={`hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold md:inline-flex ${
+                    adminUser.role === "developer"
+                      ? "bg-purple-100 text-purple-800"
+                      : "bg-emerald-100 text-emerald-800"
+                  }`}
+                >
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  {adminUser.username}
+                  {adminUser.role === "developer"
+                    ? `Super Admin (${adminUser.username})`
+                    : adminUser.username}
                 </span>
                 <button
                   type="button"
@@ -190,6 +198,7 @@ function EnrollmentAppShell() {
         ) : (
           <RegistrarDashboard
             refreshTrigger={refreshTrigger}
+            userRole={adminUser.role}
             onViewTicket={(record) => {
               setTicketEmailDetail(undefined);
               setTicketRecord(record);

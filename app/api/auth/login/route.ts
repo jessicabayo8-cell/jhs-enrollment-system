@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
+  authenticateUser,
   createSessionToken,
-  verifyAdminCredentials,
 } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
@@ -22,17 +22,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!verifyAdminCredentials(identifier, password)) {
+    const user = authenticateUser(identifier, password);
+    if (!user) {
       return NextResponse.json(
-        { error: "Invalid administrator credentials." },
+        { error: "Invalid administrator or developer credentials." },
         { status: 401 }
       );
     }
 
-    const token = createSessionToken(identifier);
+    const token = createSessionToken(user.username, user.role);
     const response = NextResponse.json({
       authenticated: true,
-      user: { username: identifier, role: "admin" },
+      user,
     });
 
     const isHttps =

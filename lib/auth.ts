@@ -1,8 +1,12 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
+import { getAppSetting, setAppSetting } from "./db";
 
 export const ADMIN_COOKIE_NAME = "jhs_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+const ADMIN_HASH_KEY = "admin_password_hash";
+
+export type UserRole = "admin" | "developer";
 
 function getSecret(): string {
   return (
@@ -23,28 +27,94 @@ export function getConfiguredAdminCredentials(): {
   };
 }
 
+export function getConfiguredDeveloperCredentials(): {
+  username: string;
+  email: string;
+  password: string;
+} {
+  return {
+    username: process.env.DEV_USERNAME || "developer",
+    email: process.env.DEV_EMAIL || "developer@jhs-enrollment.edu.ph",
+    password: process.env.DEV_PASSWORD || "dev-super-2026",
+  };
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+function verifyPasswordHash(password: string, stored: string): boolean {
+  const [salt, hashHex] = stored.split(":");
+  if (!salt || !hashHex) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const storedBuf = Buffer.from(hashHex, "hex");
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+export function setAdminPasswordByDeveloper(newPassword: string): void {
+  const hashed = hashPassword(newPassword);
+  setAppSetting(ADMIN_HASH_KEY, hashed);
+}
+
+export function authenticateUser(
+  identifier: string,
+  password: string
+): { username: string; role: UserRole } | null {
+  const normalizedId = identifier.trim().toLowerCase();
+
+  // 1. Check System Developer (Super Admin)
+  const dev = getConfiguredDeveloperCredentials();
+  if (
+    normalizedId === dev.username.toLowerCase() ||
+    normalizedId === dev.email.toLowerCase()
+  ) {
+    const a = Buffer.from(password, "utf-8");
+    const b = Buffer.from(dev.password, "utf-8");
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return { username: dev.username, role: "developer" };
+    }
+    return null;
+  }
+
+  // 2. Check regular Admin (uses developer-updated hash in DB if present, else env)
+  const creds = getConfiguredAdminCredentials();
+  if (
+    normalizedId === creds.username.toLowerCase() ||
+    normalizedId === creds.email.toLowerCase()
+  ) {
+    const customHash = getAppSetting(ADMIN_HASH_KEY);
+    if (customHash) {
+      return verifyPasswordHash(password, customHash)
+        ? { username: creds.username, role: "admin" }
+        : null;
+    }
+    const a = Buffer.from(password, "utf-8");
+    const b = Buffer.from(creds.password, "utf-8");
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return { username: creds.username, role: "admin" };
+    }
+  }
+
+  return null;
+}
+
 export function verifyAdminCredentials(
   identifier: string,
   password: string
 ): boolean {
-  const creds = getConfiguredAdminCredentials();
-  const normalizedId = identifier.trim().toLowerCase();
-  const matchesUser =
-    normalizedId === creds.username.toLowerCase() ||
-    normalizedId === creds.email.toLowerCase();
-
-  if (!matchesUser) return false;
-
-  const a = Buffer.from(password, "utf-8");
-  const b = Buffer.from(creds.password, "utf-8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  return authenticateUser(identifier, password) !== null;
 }
 
-export function createSessionToken(username: string): string {
+export function createSessionToken(
+  username: string,
+  role: UserRole = "admin"
+): string {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
   const payload = Buffer.from(
-    JSON.stringify({ sub: username, role: "admin", exp }),
+    JSON.stringify({ sub: username, role, exp }),
     "utf-8"
   ).toString("base64url");
 

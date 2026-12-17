@@ -14,6 +14,7 @@ import {
   FileCheck2,
   FileText,
   FolderOpen,
+  KeyRound,
   Link2,
   Loader2,
   Pencil,
@@ -41,11 +42,13 @@ import type {
 
 interface RegistrarDashboardProps {
   refreshTrigger: number;
+  userRole?: string;
   onViewTicket: (record: EnrollmentRecord) => void;
 }
 
 export default function RegistrarDashboard({
   refreshTrigger,
+  userRole = "admin",
   onViewTicket,
 }: RegistrarDashboardProps) {
   const { toast, confirm } = useFeedback();
@@ -68,6 +71,10 @@ export default function RegistrarDashboard({
     pin: string;
     expiresInMinutes: number;
   } | null>(null);
+  const [devPassModalOpen, setDevPassModalOpen] = useState(false);
+  const [newAdminPass, setNewAdminPass] = useState("");
+  const [confirmAdminPass, setConfirmAdminPass] = useState("");
+  const [savingAdminPass, setSavingAdminPass] = useState(false);
 
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All");
@@ -676,14 +683,26 @@ export default function RegistrarDashboard({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setQrModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-800 sm:text-sm lg:text-base"
-        >
-          <QrCode className="h-4 w-4" />
-          Create Student QR
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {userRole === "developer" && (
+            <button
+              type="button"
+              onClick={() => setDevPassModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-purple-800 sm:text-sm lg:text-base"
+            >
+              <KeyRound className="h-4 w-4" />
+              Change Admin Password
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setQrModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-800 sm:text-sm lg:text-base"
+          >
+            <QrCode className="h-4 w-4" />
+            Create Student QR
+          </button>
+        </div>
       </div>
 
       {viewMode === "tabs" ? (
@@ -1294,6 +1313,134 @@ export default function RegistrarDashboard({
                 <ExternalLink className="h-3.5 w-3.5" /> Open Verify Page
               </a>
             </div>
+          </div>
+        </div>
+      )}
+      {devPassModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-5 w-5 text-purple-700" />
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Change Admin Password (Developer Only)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDevPassModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close password modal"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (newAdminPass.length < 6) {
+                  toast({
+                    type: "warning",
+                    title: "Password Too Short",
+                    message: "Admin password must be at least 6 characters.",
+                  });
+                  return;
+                }
+                if (newAdminPass !== confirmAdminPass) {
+                  toast({
+                    type: "warning",
+                    title: "Passwords Do Not Match",
+                    message: "Please confirm the same Admin password.",
+                  });
+                  return;
+                }
+                setSavingAdminPass(true);
+                try {
+                  const res = await fetch("/api/auth/change-admin-password", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ newPassword: newAdminPass }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    toast({
+                      type: "error",
+                      title: "Update Failed",
+                      message: data.error || "Could not update password.",
+                    });
+                    return;
+                  }
+                  toast({
+                    type: "success",
+                    title: "Admin Password Updated!",
+                    message:
+                      "Regular Admins must now sign in with the new password.",
+                  });
+                  setNewAdminPass("");
+                  setConfirmAdminPass("");
+                  setDevPassModalOpen(false);
+                } catch {
+                  toast({
+                    type: "error",
+                    title: "Network Error",
+                    message: "Failed to update Admin password.",
+                  });
+                } finally {
+                  setSavingAdminPass(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
+                  New Admin Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newAdminPass}
+                  onChange={(e) => setNewAdminPass(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-purple-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase text-slate-600">
+                  Confirm New Admin Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmAdminPass}
+                  onChange={(e) => setConfirmAdminPass(e.target.value)}
+                  placeholder="Re-enter new Admin password"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-purple-600 focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDevPassModalOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingAdminPass}
+                  className="rounded-lg bg-purple-700 px-4 py-2 text-xs font-bold text-white hover:bg-purple-800 disabled:opacity-60"
+                >
+                  {savingAdminPass ? "Saving..." : "Update Admin Password"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
