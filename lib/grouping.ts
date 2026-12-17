@@ -22,6 +22,9 @@ export const EXACT_SPREADSHEET_HEADERS = [
   "GRADE LEVEL",
   "STUDENT TYPE",
   "ORIGIN SCHOOL",
+  "PREVIOUS SCHOOL NAME",
+  "PWD / SNED",
+  "GENERAL AVERAGE",
   "MISSING PSA",
   "MISSING SF9 (REPORT CARD)",
   "MISSING GOOD MORAL",
@@ -71,16 +74,61 @@ function gradeRank(gradeLevel: string): number {
   }
 }
 
+function isHighAverage(r: EnrollmentRecord): boolean {
+  const num = Number.parseFloat(r.general_average);
+  return Number.isFinite(num) && num >= 88;
+}
+
+function isPwdOrSned(r: EnrollmentRecord): boolean {
+  return r.pwd_sned === "PWD" || r.pwd_sned === "SNED";
+}
+
+/**
+ * Distributes a pool of students evenly across `batchCount` buckets
+ * using round-robin placement while respecting per-bucket max capacity.
+ */
+function scatterRoundRobin(
+  pool: EnrollmentRecord[],
+  buckets: EnrollmentRecord[][],
+  maxPerBucket: number,
+  startOffset = 0
+): EnrollmentRecord[] {
+  const overflow: EnrollmentRecord[] = [];
+  const totalBuckets = buckets.length;
+  if (totalBuckets === 0) return pool;
+
+  let cursor = startOffset % totalBuckets;
+  for (const student of pool) {
+    let placed = false;
+    for (let step = 0; step < totalBuckets; step++) {
+      const idx = (cursor + step) % totalBuckets;
+      if (buckets[idx].length < maxPerBucket) {
+        buckets[idx].push(student);
+        cursor = (idx + 1) % totalBuckets;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      overflow.push(student);
+    }
+  }
+  return overflow;
+}
+
 /**
  * Groups students into 60-student tabs:
- * 1. Grade 7 Priority (Incoming Grade 7 / non-transferee Grade 7):
- *    Alphabetical by LAST NAME (tie-break FIRST/MIDDLE), balanced 30 Male / 30 Female
- *    per 60-student tab, filling remaining slots cleanly if one sex has fewer enrollees.
+ * 1. Grade 7 Priority (non-transferee Grade 7):
+ *    - Scatters students with General Average >= 88 evenly across all Grade 7 batches
+ *      (so 88+ students are never concentrated in a single section).
+ *    - Scatters PWD / SNED learners evenly across batches.
+ *    - Targets balanced Male/Female split (30M / 30F) per 60-student batch.
+ *    - Sorts every resulting batch alphabetically by LAST NAME (tie-break FIRST/MIDDLE).
  * 2. Transferees across Grades 7-10:
- *    Grouped into 60-student tabs sorted by Grade Level, Origin School (Public/Private),
- *    and alphabetically by name.
- * 3. Any continuing non-transferee Grades 8-10:
- *    Grouped per grade level in 60-student tabs.
+ *    - Grouped into 60-student tabs sorted by Grade Level, Origin School (Public/Private),
+ *      and alphabetically by name.
+ * 3. Continuing Grades 8-10 (non-transferees, if any):
+ *    - Grouped per grade level in 60-student tabs.
  */
 export function buildSpreadsheetTabGroups(
   allRecords: EnrollmentRecord[]
@@ -92,51 +140,106 @@ export function buildSpreadsheetTabGroups(
     (r) => r.grade_level === "Grade 7" && r.student_type !== "Transferee"
   );
 
-  const males = grade7Priority
-    .filter((r) => r.sex === "Male")
-    .sort(compareStudentsAlphabetically);
-  const females = grade7Priority
-    .filter((r) => r.sex === "Female")
-    .sort(compareStudentsAlphabetically);
+  if (grade7Priority.length > 0) {
+    const batchCount = Math.ceil(grade7Priority.length / BATCH_SIZE);
+    const maleBuckets: EnrollmentRecord[][] = Array.from(
+      { length: batchCount },
+      () => []
+    );
+    const femaleBuckets: EnrollmentRecord[][] = Array.from(
+      { length: batchCount },
+      () => []
+    );
 
-  let mIdx = 0;
-  let fIdx = 0;
-  let g7Batch = 1;
+    const partitionSexPool = (sex: "Male" | "Female") => {
+      const allSex = grade7Priority
+        .filter((r) => r.sex === sex)
+        .sort(compareStudentsAlphabetically);
+      const highAvg = allSex.filter((r) => isHighAverage(r));
+      const pwdSned = allSex.filter(
+        (r) => !isHighAverage(r) && isPwdOrSned(r)
+      );
+      const regular = allSex.filter(
+        (r) => !isHighAverage(r) && !isPwdOrSned(r)
+      );
+      return { highAvg, pwdSned, regular };
+    };
 
-  while (mIdx < males.length || fIdx < females.length) {
-    const remM = males.length - mIdx;
-    const remF = females.length - fIdx;
+    const mPools = partitionSexPool("Male");
+    const fPools = partitionSexPool("Female");
 
-    // Aim for 30 Male / 30 Female, then fill leftover slots if one sex has fewer
-    let takeM = Math.min(TARGET_PER_SEX, remM);
-    let takeF = Math.min(TARGET_PER_SEX, remF);
+    // Step A: Scatter 88+ average students evenly across all batches (aiming <= 30 per sex per batch)
+    const mOverflow1 = scatterRoundRobin(
+      mPools.highAvg,
+      maleBuckets,
+      TARGET_PER_SEX,
+      0
+    );
+    const fOverflow1 = scatterRoundRobin(
+      fPools.highAvg,
+      femaleBuckets,
+      TARGET_PER_SEX,
+      0
+    );
 
-    if (takeM + takeF < BATCH_SIZE) {
-      const deficit = BATCH_SIZE - (takeM + takeF);
-      const extraM = Math.min(deficit, remM - takeM);
-      takeM += extraM;
-      const extraF = Math.min(deficit - extraM, remF - takeF);
-      takeF += extraF;
+    // Step B: Scatter PWD / SNED learners evenly across all batches
+    const mOverflow2 = scatterRoundRobin(
+      mPools.pwdSned,
+      maleBuckets,
+      TARGET_PER_SEX,
+      1 % batchCount
+    );
+    const fOverflow2 = scatterRoundRobin(
+      fPools.pwdSned,
+      femaleBuckets,
+      TARGET_PER_SEX,
+      1 % batchCount
+    );
+
+    // Step C: Distribute remaining learners evenly up to 30 per sex
+    const mOverflow3 = scatterRoundRobin(
+      mPools.regular,
+      maleBuckets,
+      TARGET_PER_SEX,
+      0
+    );
+    const fOverflow3 = scatterRoundRobin(
+      fPools.regular,
+      femaleBuckets,
+      TARGET_PER_SEX,
+      0
+    );
+
+    // Step D: Combine per batch and fill any remaining slots up to 60 if one sex has < 30
+    const combinedBuckets: EnrollmentRecord[][] = Array.from(
+      { length: batchCount },
+      (_, idx) => [...maleBuckets[idx], ...femaleBuckets[idx]]
+    );
+
+    const remainingOverflow = [
+      ...mOverflow1,
+      ...mOverflow2,
+      ...mOverflow3,
+      ...fOverflow1,
+      ...fOverflow2,
+      ...fOverflow3,
+    ];
+    scatterRoundRobin(remainingOverflow, combinedBuckets, BATCH_SIZE, 0);
+
+    for (let idx = 0; idx < combinedBuckets.length; idx++) {
+      const batchStudents = combinedBuckets[idx].sort(
+        compareStudentsAlphabetically
+      );
+      tabs.push({
+        tabName: `Grade 7 - Batch ${idx + 1}`,
+        category: "Grade 7 Priority",
+        batchNumber: idx + 1,
+        totalCount: batchStudents.length,
+        maleCount: batchStudents.filter((s) => s.sex === "Male").length,
+        femaleCount: batchStudents.filter((s) => s.sex === "Female").length,
+        students: batchStudents,
+      });
     }
-
-    const batchStudents = [
-      ...males.slice(mIdx, mIdx + takeM),
-      ...females.slice(fIdx, fIdx + takeF),
-    ].sort(compareStudentsAlphabetically);
-
-    mIdx += takeM;
-    fIdx += takeF;
-
-    tabs.push({
-      tabName: `Grade 7 - Batch ${g7Batch}`,
-      category: "Grade 7 Priority",
-      batchNumber: g7Batch,
-      totalCount: batchStudents.length,
-      maleCount: takeM,
-      femaleCount: takeF,
-      students: batchStudents,
-    });
-    g7Batch++;
   }
 
   // 2. Transferees across Grades 7-10 (Public & Private School clearly indicated)
@@ -150,7 +253,11 @@ export function buildSpreadsheetTabGroups(
       return compareStudentsAlphabetically(a, b);
     });
 
-  for (let i = 0, batchNum = 1; i < transferees.length; i += BATCH_SIZE, batchNum++) {
+  for (
+    let i = 0, batchNum = 1;
+    i < transferees.length;
+    i += BATCH_SIZE, batchNum++
+  ) {
     const slice = transferees.slice(i, i + BATCH_SIZE);
     tabs.push({
       tabName: `Transferees - Batch ${batchNum}`,
@@ -169,7 +276,11 @@ export function buildSpreadsheetTabGroups(
       .filter((r) => r.grade_level === grade && r.student_type !== "Transferee")
       .sort(compareStudentsAlphabetically);
 
-    for (let i = 0, batchNum = 1; i < group.length; i += BATCH_SIZE, batchNum++) {
+    for (
+      let i = 0, batchNum = 1;
+      i < group.length;
+      i += BATCH_SIZE, batchNum++
+    ) {
       const slice = group.slice(i, i + BATCH_SIZE);
       tabs.push({
         tabName: `${grade} - Batch ${batchNum}`,
@@ -208,6 +319,9 @@ export function enrollmentToSpreadsheetRow(
     record.grade_level,
     record.student_type,
     record.origin_school_type || "N/A",
+    record.origin_school_name || "",
+    record.pwd_sned || "None",
+    record.general_average || "",
     record.missing_psa ? "YES" : "NO",
     record.missing_sf9 ? "YES" : "NO",
     record.missing_good_moral ? "YES" : "NO",

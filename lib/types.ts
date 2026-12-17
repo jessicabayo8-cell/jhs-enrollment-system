@@ -6,6 +6,8 @@ export type StudentType = "Incoming Grade 7" | "Transferee";
 
 export type OriginSchoolType = "Public School" | "Private School";
 
+export type PwdSnedType = "None" | "PWD" | "SNED";
+
 export type EnrollmentStatus = "Enrolled" | "Temporarily Enrolled" | "Pending";
 
 export interface EnrollmentRecord {
@@ -28,6 +30,9 @@ export interface EnrollmentRecord {
   grade_level: GradeLevel;
   student_type: StudentType;
   origin_school_type: OriginSchoolType | "";
+  origin_school_name: string;
+  pwd_sned: PwdSnedType;
+  general_average: string;
   missing_psa: boolean;
   missing_sf9: boolean;
   missing_good_moral: boolean;
@@ -95,6 +100,9 @@ export interface EnrollmentFormPayload {
   grade_level: GradeLevel;
   student_type: StudentType;
   origin_school_type: OriginSchoolType | "";
+  origin_school_name: string;
+  pwd_sned: PwdSnedType;
+  general_average: string;
   missing_psa: boolean;
   missing_sf9: boolean;
   missing_good_moral: boolean;

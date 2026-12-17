@@ -196,8 +196,28 @@ export default function EnrollmentTicketModal({
                   </span>
                   <span className="font-medium text-slate-800">
                     {record.origin_school_type || "Not specified"}
+                    {record.origin_school_name
+                      ? ` (${record.origin_school_name})`
+                      : ""}
                   </span>
                 </div>
+
+                {(record.pwd_sned && record.pwd_sned !== "None") ||
+                record.general_average ? (
+                  <div className="sm:col-span-2">
+                    <span className="block text-[11px] font-semibold uppercase text-slate-500">
+                      Learner Classification &amp; Average
+                    </span>
+                    <span className="font-medium text-slate-800">
+                      {record.pwd_sned && record.pwd_sned !== "None"
+                        ? `${record.pwd_sned} Learner`
+                        : "Regular"}
+                      {record.general_average
+                        ? ` • General Average: ${record.general_average}`
+                        : ""}
+                    </span>
+                  </div>
+                ) : null}
 
                 <div className="sm:col-span-2">
                   <span className="block text-[11px] font-semibold uppercase text-slate-500">

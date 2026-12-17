@@ -282,10 +282,11 @@ export default function SpreadsheetTabsPanel({
               )}
             </div>
             <p className="text-xs text-slate-600">
-              Grade 7 enrollees are prioritized, alphabetized by LAST NAME, and
-              balanced (30 Male / 30 Female) per 60-student tab. Transferees
-              (Grades 7–10) are grouped into 60-student tabs with grade level
-              and Public/Private origin.
+              Grade 7 enrollees are prioritized, alphabetized by LAST NAME,
+              balanced (30 Male / 30 Female) per 60-student tab, and learners
+              with 88+ average or PWD/SNED are evenly scattered across all
+              batches. Transferees (Grades 7–10) are grouped into 60-student
+              tabs with grade level and Public/Private origin.
             </p>
             {lastSync && (
               <p className="text-[11px] text-slate-500">
@@ -588,6 +589,7 @@ export default function SpreadsheetTabsPanel({
                       <th className="px-3 py-2.5">GUARDIAN&apos;S NAME</th>
                       <th className="px-3 py-2.5">CONTACT #</th>
                       <th className="px-3 py-2.5">GRADE / ORIGIN</th>
+                      <th className="px-3 py-2.5">AVG / PWD-SNED</th>
                       <th className="px-3 py-2.5">SECTION &amp; ROOM</th>
                       <th className="px-3 py-2.5">DRIVE PHOTO</th>
                     </tr>
@@ -647,6 +649,35 @@ export default function SpreadsheetTabsPanel({
                               {s.origin_school_type}
                             </span>
                           )}
+                          {s.origin_school_name && (
+                            <div className="text-[10px] text-slate-500">
+                              {s.origin_school_name}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap gap-1">
+                            {s.general_average && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  Number.parseFloat(s.general_average) >= 88
+                                    ? "bg-blue-100 text-blue-800"
+                                    : "bg-slate-100 text-slate-700"
+                                }`}
+                              >
+                                {s.general_average}
+                              </span>
+                            )}
+                            {s.pwd_sned && s.pwd_sned !== "None" && (
+                              <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                                {s.pwd_sned}
+                              </span>
+                            )}
+                            {!s.general_average &&
+                              (!s.pwd_sned || s.pwd_sned === "None") && (
+                                <span className="text-slate-400">—</span>
+                              )}
+                          </div>
                         </td>
                         <td className="px-3 py-2">
                           <div className="flex flex-col gap-0.5">

@@ -8,6 +8,7 @@ import type {
   EnrollmentStatus,
   GradeLevel,
   OriginSchoolType,
+  PwdSnedType,
   SexOption,
   StudentType,
 } from "@/lib/types";
@@ -46,6 +47,9 @@ export default function AdminEditModal({
     origin_school_type: (record?.origin_school_type ?? "") as
       | OriginSchoolType
       | "",
+    origin_school_name: record?.origin_school_name ?? "",
+    pwd_sned: (record?.pwd_sned ?? "None") as PwdSnedType,
+    general_average: record?.general_average ?? "",
     missing_psa: record?.missing_psa ?? false,
     missing_sf9: record?.missing_sf9 ?? false,
     missing_good_moral: record?.missing_good_moral ?? false,
@@ -381,6 +385,53 @@ export default function AdminEditModal({
                 </option>
                 <option value="Pending">Pending</option>
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className={labelClass}>PREVIOUS SCHOOL NAME</label>
+              <input
+                type="text"
+                value={form.origin_school_name}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    origin_school_name: e.target.value.toUpperCase(),
+                  })
+                }
+                placeholder="CAA ELEMENTARY SCHOOL"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>PWD / SNED</label>
+              <select
+                value={form.pwd_sned}
+                onChange={(e) =>
+                  setForm({ ...form, pwd_sned: e.target.value as PwdSnedType })
+                }
+                className={inputClass}
+              >
+                <option value="None">No (Regular)</option>
+                <option value="PWD">Yes — PWD</option>
+                <option value="SNED">Yes — SNED</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelClass}>GENERAL AVERAGE</label>
+              <input
+                type="number"
+                step="0.01"
+                min="60"
+                max="100"
+                value={form.general_average}
+                onChange={(e) =>
+                  setForm({ ...form, general_average: e.target.value })
+                }
+                placeholder="89.5"
+                className={inputClass}
+              />
             </div>
           </div>
 

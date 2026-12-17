@@ -297,6 +297,12 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
               row["ORIGIN SCHOOL"] === "Private School"
                 ? row["ORIGIN SCHOOL"]
                 : "",
+            origin_school_name: row["PREVIOUS SCHOOL NAME"] || "",
+            pwd_sned:
+              row["PWD / SNED"] === "PWD" || row["PWD / SNED"] === "SNED"
+                ? row["PWD / SNED"]
+                : "None",
+            general_average: row["GENERAL AVERAGE"] || "",
             missing_psa: row["MISSING PSA"] === "YES",
             missing_sf9:
               row["MISSING SF9 (REPORT CARD)"] === "YES" ||

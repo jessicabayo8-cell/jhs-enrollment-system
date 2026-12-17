@@ -22,6 +22,7 @@ import type {
   EnrollmentRecord,
   GradeLevel,
   OriginSchoolType,
+  PwdSnedType,
   SexOption,
   StudentType,
 } from "@/lib/types";
@@ -51,6 +52,9 @@ const INITIAL_FORM: EnrollmentFormPayload = {
   grade_level: "Grade 7",
   student_type: "Incoming Grade 7",
   origin_school_type: "",
+  origin_school_name: "",
+  pwd_sned: "None",
+  general_average: "",
   missing_psa: false,
   missing_sf9: false,
   missing_good_moral: false,
@@ -176,6 +180,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
     "middle_name",
     "extension",
     "guardian_name",
+    "origin_school_name",
   ]);
 
   const updateField = <K extends keyof EnrollmentFormPayload>(
@@ -675,45 +680,123 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
               </div>
             </div>
 
-            {/* School of Origin (Always available for Transferee, and optional across grade levels) */}
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-              <label className={labelClass}>
-                SCHOOL OF ORIGIN{" "}
-                {form.student_type === "Transferee" ? (
-                  <span className="text-rose-600">*</span>
-                ) : (
-                  <span className="font-normal text-slate-500">(Optional)</span>
-                )}
-              </label>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {(
-                  ["Public School", "Private School"] as OriginSchoolType[]
-                ).map((origin) => {
-                  const checked = form.origin_school_type === origin;
-                  return (
+            {/* School of Origin & Previous School Name */}
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
+              <div>
+                <label className={labelClass}>
+                  SCHOOL OF ORIGIN{" "}
+                  {form.student_type === "Transferee" ? (
+                    <span className="text-rose-600">*</span>
+                  ) : (
+                    <span className="font-normal text-slate-500">
+                      (Public / Private)
+                    </span>
+                  )}
+                </label>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {(
+                    ["Public School", "Private School"] as OriginSchoolType[]
+                  ).map((origin) => {
+                    const checked = form.origin_school_type === origin;
+                    return (
+                      <label
+                        key={origin}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition ${
+                          checked
+                            ? "border-blue-600 bg-blue-50 text-blue-800"
+                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            updateField(
+                              "origin_school_type",
+                              checked ? "" : origin
+                            )
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                        />
+                        <span>{origin}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className={labelClass} htmlFor="origin_school_name">
+                    PREVIOUS / ORIGIN SCHOOL NAME
+                  </label>
+                  <input
+                    id="origin_school_name"
+                    type="text"
+                    value={form.origin_school_name}
+                    onChange={(e) =>
+                      updateField("origin_school_name", e.target.value)
+                    }
+                    placeholder="e.g., CAA ELEMENTARY SCHOOL"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass} htmlFor="general_average">
+                    GENERAL AVERAGE (SF9)
+                  </label>
+                  <input
+                    id="general_average"
+                    type="number"
+                    step="0.01"
+                    min="60"
+                    max="100"
+                    value={form.general_average}
+                    onChange={(e) =>
+                      updateField("general_average", e.target.value)
+                    }
+                    placeholder="e.g., 89.5"
+                    className={inputClass}
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Used to scatter 88+ learners evenly across sections.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>
+                  IS THE STUDENT PART OF PWD OR SNED?
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { value: "None", label: "No (Regular)" },
+                      { value: "PWD", label: "Yes — PWD" },
+                      { value: "SNED", label: "Yes — SNED" },
+                    ] as Array<{ value: PwdSnedType; label: string }>
+                  ).map((opt) => (
                     <label
-                      key={origin}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition ${
-                        checked
-                          ? "border-blue-600 bg-blue-50 text-blue-800"
+                      key={opt.value}
+                      className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-center text-xs font-semibold transition sm:text-sm ${
+                        form.pwd_sned === opt.value
+                          ? "border-indigo-600 bg-indigo-50 text-indigo-800"
                           : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          updateField(
-                            "origin_school_type",
-                            checked ? "" : origin
-                          )
-                        }
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                        type="radio"
+                        name="pwd_sned"
+                        value={opt.value}
+                        checked={form.pwd_sned === opt.value}
+                        onChange={() => updateField("pwd_sned", opt.value)}
+                        className="sr-only"
                       />
-                      <span>{origin}</span>
+                      {opt.label}
                     </label>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </div>
 

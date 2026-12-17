@@ -8,6 +8,7 @@ import type {
   EnrollmentStatus,
   GradeLevel,
   OriginSchoolType,
+  PwdSnedType,
   SexOption,
   StudentType,
 } from "./types";
@@ -90,6 +91,9 @@ function getDb(): DatabaseSync {
     ["school_year", "TEXT NOT NULL DEFAULT 'SY 2026-2027'"],
     ["missing_sf9", "INTEGER NOT NULL DEFAULT 0"],
     ["missing_good_moral", "INTEGER NOT NULL DEFAULT 0"],
+    ["origin_school_name", "TEXT NOT NULL DEFAULT ''"],
+    ["pwd_sned", "TEXT NOT NULL DEFAULT 'None'"],
+    ["general_average", "TEXT NOT NULL DEFAULT ''"],
   ];
 
   for (const [colName, colDef] of migrations) {
@@ -133,6 +137,9 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     grade_level: String(row.grade_level) as GradeLevel,
     student_type: String(row.student_type) as StudentType,
     origin_school_type: String(row.origin_school_type ?? "") as OriginSchoolType | "",
+    origin_school_name: String(row.origin_school_name ?? ""),
+    pwd_sned: (String(row.pwd_sned || "None") as PwdSnedType),
+    general_average: String(row.general_average ?? ""),
     missing_psa: Boolean(row.missing_psa),
     missing_sf9: Boolean(row.missing_sf9 || row.missing_sf10),
     missing_good_moral: Boolean(row.missing_good_moral),
@@ -176,14 +183,14 @@ export function createEnrollment(
       ticket_code, last_name, first_name, middle_name, extension, sex, lrn,
       birthdate, house_number, street, barangay, city_address,
       guardian_name, guardian_contact, guardian_email,
-      grade_level, student_type, origin_school_type,
+      grade_level, student_type, origin_school_type, origin_school_name, pwd_sned, general_average,
       missing_psa, missing_sf9, missing_good_moral, promised_submission_date,
       id_photo, status, email_status
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?,
-      ?, ?, ?,
+      ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?
     )
@@ -208,6 +215,9 @@ export function createEnrollment(
     payload.grade_level,
     payload.student_type,
     payload.origin_school_type || "",
+    payload.origin_school_name.trim().toUpperCase(),
+    payload.pwd_sned || "None",
+    payload.general_average.trim(),
     payload.missing_psa ? 1 : 0,
     payload.missing_sf9 ? 1 : 0,
     payload.missing_good_moral ? 1 : 0,
@@ -374,6 +384,15 @@ export function updateEnrollment(
       updates.origin_school_type !== undefined
         ? updates.origin_school_type
         : existing.origin_school_type,
+    origin_school_name:
+      updates.origin_school_name !== undefined
+        ? updates.origin_school_name.trim().toUpperCase()
+        : existing.origin_school_name,
+    pwd_sned: updates.pwd_sned ?? existing.pwd_sned,
+    general_average:
+      updates.general_average !== undefined
+        ? updates.general_average.trim()
+        : existing.general_average,
     missing_psa: nextMissingPsa,
     missing_sf9: nextMissingSf9,
     missing_good_moral: nextMissingGoodMoral,
@@ -405,7 +424,7 @@ export function updateEnrollment(
      SET last_name = ?, first_name = ?, middle_name = ?, extension = ?, sex = ?, lrn = ?,
          birthdate = ?, house_number = ?, street = ?, barangay = ?, city_address = ?,
          guardian_name = ?, guardian_contact = ?, guardian_email = ?,
-         grade_level = ?, student_type = ?, origin_school_type = ?,
+         grade_level = ?, student_type = ?, origin_school_type = ?, origin_school_name = ?, pwd_sned = ?, general_average = ?,
          missing_psa = ?, missing_sf9 = ?, missing_good_moral = ?, missing_sf10 = 0, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
          drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, room_number = ?, school_year = ?,
@@ -429,6 +448,9 @@ export function updateEnrollment(
     next.grade_level,
     next.student_type,
     next.origin_school_type,
+    next.origin_school_name,
+    next.pwd_sned,
+    next.general_average,
     next.missing_psa ? 1 : 0,
     next.missing_sf9 ? 1 : 0,
     next.missing_good_moral ? 1 : 0,

@@ -374,6 +374,9 @@ export default function RegistrarDashboard({
       "GRADE LEVEL",
       "STUDENT TYPE",
       "ORIGIN SCHOOL",
+      "PREVIOUS SCHOOL NAME",
+      "PWD / SNED",
+      "GENERAL AVERAGE",
       "MISSING PSA",
       "MISSING SF9 (REPORT CARD)",
       "MISSING GOOD MORAL",
@@ -409,6 +412,9 @@ export default function RegistrarDashboard({
         r.grade_level,
         r.student_type,
         r.origin_school_type,
+        r.origin_school_name,
+        r.pwd_sned || "None",
+        r.general_average || "",
         r.missing_psa ? "YES" : "NO",
         r.missing_sf9 ? "YES" : "NO",
         r.missing_good_moral ? "YES" : "NO",
@@ -1029,6 +1035,29 @@ export default function RegistrarDashboard({
                           {r.origin_school_type
                             ? ` • ${r.origin_school_type}`
                             : ""}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap gap-1">
+                          {r.origin_school_name && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+                              {r.origin_school_name}
+                            </span>
+                          )}
+                          {r.pwd_sned && r.pwd_sned !== "None" && (
+                            <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[10px] font-bold text-purple-800">
+                              {r.pwd_sned}
+                            </span>
+                          )}
+                          {r.general_average && (
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                Number.parseFloat(r.general_average) >= 88
+                                  ? "bg-blue-100 text-blue-800"
+                                  : "bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              Avg: {r.general_average}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3">

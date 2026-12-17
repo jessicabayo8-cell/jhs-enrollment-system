@@ -139,6 +139,12 @@ export async function POST(request: NextRequest) {
       grade_level: body.grade_level!,
       student_type: body.student_type!,
       origin_school_type: body.origin_school_type ?? "",
+      origin_school_name: String(body.origin_school_name ?? ""),
+      pwd_sned:
+        body.pwd_sned === "PWD" || body.pwd_sned === "SNED"
+          ? body.pwd_sned
+          : "None",
+      general_average: String(body.general_average ?? ""),
       missing_psa: Boolean(body.missing_psa),
       missing_sf9: Boolean(body.missing_sf9),
       missing_good_moral: Boolean(body.missing_good_moral),
