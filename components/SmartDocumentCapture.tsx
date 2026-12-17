@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
-  CheckCircle2,
   RefreshCw,
   ShieldCheck,
   SwitchCamera,
@@ -25,8 +24,6 @@ interface SmartDocumentCaptureProps {
   required?: boolean;
   onChange: (dataUrl: string) => void;
 }
-
-const REQUIRED_STEADY_FRAMES = 2;
 
 // Shared singleton Tesseract worker for fast repeated OCR verification
 let ocrWorkerPromise: Promise<import("tesseract.js").Worker> | null = null;
@@ -74,7 +71,6 @@ const ID_TYPE_KEYWORDS: Record<ParentIdType, string[]> = {
     "DRIVER",
     "LTO",
     "LAND TRANSPORTATION",
-    "LICENSE",
     "RESTRICTIONS",
     "DL CODE",
   ],
@@ -285,37 +281,21 @@ export default function SmartDocumentCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const analyzerTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const goodFramesRef = useRef(0);
-  const prevLumaRef = useRef<Uint8Array | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [requestingCam, setRequestingCam] = useState(false);
   const [verifyingOcr, setVerifyingOcr] = useState(false);
-  const [steadyCount, setSteadyCount] = useState(0);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
     "environment"
   );
-  const [liveHint, setLiveHint] = useState<string>(
-    "Point camera inside the box"
-  );
-  const [isFrameValid, setIsFrameValid] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const stopCamera = useCallback(() => {
-    if (analyzerTimerRef.current) {
-      clearInterval(analyzerTimerRef.current);
-      analyzerTimerRef.current = null;
-    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
-    goodFramesRef.current = 0;
-    prevLumaRef.current = null;
-    setSteadyCount(0);
     setCameraActive(false);
-    setIsFrameValid(false);
   }, []);
 
   useEffect(() => {
@@ -455,60 +435,6 @@ export default function SmartDocumentCapture({
     validateAndAcceptDataUrl(dataUrl);
   }, [mode, stopCamera, validateAndAcceptDataUrl]);
 
-  const startAutoAnalyzer = useCallback(() => {
-    if (analyzerTimerRef.current) clearInterval(analyzerTimerRef.current);
-    goodFramesRef.current = 0;
-    prevLumaRef.current = null;
-    setSteadyCount(0);
-
-    analyzerTimerRef.current = setInterval(() => {
-      const video = videoRef.current;
-      if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
-
-      const sampleW = 200;
-      const sampleH = mode === "id" ? 126 : 250;
-      const canvas = document.createElement("canvas");
-      canvas.width = sampleW;
-      canvas.height = sampleH;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // Sample center region of video safely for both portrait and landscape streams
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      let cropW = vw * 0.78;
-      let cropH = mode === "id" ? cropW / 1.58 : cropW * 1.3;
-      if (cropH > vh * 0.85) {
-        cropH = vh * 0.85;
-        cropW = mode === "id" ? Math.min(vw * 0.9, cropH * 1.58) : cropH / 1.3;
-      }
-      const sx = Math.max(0, (vw - cropW) / 2);
-      const sy = Math.max(0, (vh - cropH) / 2);
-
-      ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, sampleW, sampleH);
-      const q = analyzeImageData(ctx, sampleW, sampleH);
-
-      if (!q.ok) {
-        goodFramesRef.current = 0;
-        setSteadyCount(0);
-        setIsFrameValid(false);
-        setLiveHint(q.hint);
-        return;
-      }
-
-      goodFramesRef.current += 1;
-      setSteadyCount(goodFramesRef.current);
-      setIsFrameValid(true);
-      setLiveHint(
-        `Detected! Capturing (${goodFramesRef.current}/${REQUIRED_STEADY_FRAMES})...`
-      );
-
-      if (goodFramesRef.current >= REQUIRED_STEADY_FRAMES) {
-        captureFromVideo();
-      }
-    }, 220);
-  }, [captureFromVideo, mode]);
-
   const handleAllowCamera = async (
     targetMode: "environment" | "user" = facingMode
   ) => {
@@ -568,13 +494,11 @@ export default function SmartDocumentCapture({
 
       streamRef.current = stream;
       setCameraActive(true);
-      setLiveHint("Itapat sa box — mag-a-auto capture kapag malinaw...");
 
       requestAnimationFrame(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           videoRef.current.play().catch(() => {});
-          startAutoAnalyzer();
         }
       });
     } catch {
@@ -630,7 +554,7 @@ export default function SmartDocumentCapture({
         </div>
       )}
 
-      {/* Live Auto-Capture Camera View */}
+      {/* Live Manual Camera View with Guide Box */}
       {cameraActive && (
         <div className="space-y-3">
           <div className="relative overflow-hidden rounded-xl bg-black">
@@ -644,44 +568,14 @@ export default function SmartDocumentCapture({
             {/* Target Box Overlay */}
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
               <div
-                className={`flex items-center justify-center rounded-xl border-4 transition-colors duration-200 ${
-                  isFrameValid
-                    ? "border-emerald-400 bg-emerald-500/15 shadow-[0_0_25px_rgba(52,211,153,0.6)]"
-                    : "border-dashed border-white/80 bg-black/10"
-                } ${
+                className={`flex items-center justify-center rounded-xl border-4 border-emerald-400 bg-emerald-500/10 shadow-[0_0_20px_rgba(52,211,153,0.45)] ${
                   mode === "id"
                     ? "aspect-[1.58/1] w-[84%] max-w-[320px]"
                     : "aspect-[3/4] h-[82%]"
                 }`}
-              >
-                {isFrameValid && (
-                  <div className="flex flex-col items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-bold text-white shadow">
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-4 w-4" /> Hold Steady ({steadyCount}/
-                      {REQUIRED_STEADY_FRAMES})
-                    </div>
-                    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-emerald-900/50">
-                      <div
-                        className="h-full bg-white transition-all duration-200"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            (steadyCount / REQUIRED_STEADY_FRAMES) * 100
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div
-                className={`mt-2 rounded-full px-3 py-1 text-[11px] font-bold shadow ${
-                  isFrameValid
-                    ? "bg-emerald-600 text-white"
-                    : "bg-slate-900/80 text-white"
-                }`}
-              >
-                {liveHint}
+              />
+              <div className="mt-2 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow">
+                Ipasok sa loob ng box, tapos i-click ang Capture
               </div>
             </div>
           </div>
@@ -703,9 +597,9 @@ export default function SmartDocumentCapture({
             <button
               type="button"
               onClick={captureFromVideo}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow hover:bg-emerald-700"
             >
-              <Camera className="h-4 w-4" /> Manual Capture
+              <Camera className="h-4 w-4" /> Capture Now
             </button>
             <button
               type="button"
@@ -755,7 +649,7 @@ export default function SmartDocumentCapture({
               ) : (
                 <Camera className="h-4 w-4" />
               )}
-              {value ? "Retake (Auto-Capture)" : "Allow Camera (Auto-Capture)"}
+              {value ? "Retake Photo" : "Open Camera"}
             </button>
 
             <button

@@ -578,8 +578,8 @@ export default function SocialEnrollmentForm({
                   Required Verification Documents (Anti-Fake Info Check)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Point your camera inside the box — it turns green and
-                  auto-captures when clear and valid.
+                  Align your Valid Government ID inside the box and tap Capture
+                  — the system will verify it matches your selected ID type.
                 </p>
               </div>
             </div>
