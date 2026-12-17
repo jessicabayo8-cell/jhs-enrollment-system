@@ -1,0 +1,718 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileCheck2,
+  Loader2,
+  Mail,
+  MapPin,
+  School,
+  Send,
+  ShieldCheck,
+  User,
+  Users,
+} from "lucide-react";
+import IdPhotoCapture from "./IdPhotoCapture";
+import SmartDocumentCapture from "./SmartDocumentCapture";
+import { useFeedback } from "./FeedbackProvider";
+import type {
+  EnrollmentFormPayload,
+  EnrollmentRecord,
+  GradeLevel,
+  OriginSchoolType,
+  PwdSnedType,
+  SexOption,
+  StudentType,
+} from "@/lib/types";
+
+interface SocialEnrollmentFormProps {
+  onSubmitted: (
+    record: EnrollmentRecord,
+    emailInfo?: { sent: boolean; statusLabel: string; detail: string }
+  ) => void;
+}
+
+const INITIAL_SOCIAL_FORM: EnrollmentFormPayload = {
+  last_name: "",
+  first_name: "",
+  middle_name: "",
+  extension: "",
+  sex: "Male",
+  lrn: "",
+  birthdate: "",
+  house_number: "",
+  street: "",
+  barangay: "",
+  city_address: "",
+  guardian_name: "",
+  guardian_contact: "",
+  guardian_email: "",
+  grade_level: "Grade 7",
+  student_type: "Incoming Grade 7",
+  origin_school_type: "",
+  origin_school_name: "",
+  pwd_sned: "None",
+  general_average: "",
+  missing_psa: false,
+  missing_sf9: false,
+  missing_good_moral: false,
+  promised_submission_date: "",
+  id_photo: "",
+  registration_source: "Official FB Post Link",
+  parent_id_front: "",
+  parent_id_back: "",
+  psa_page1: "",
+  psa_page2: "",
+  privacy_accepted: false,
+};
+
+export default function SocialEnrollmentForm({
+  onSubmitted,
+}: SocialEnrollmentFormProps) {
+  const { toast } = useFeedback();
+  const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_SOCIAL_FORM);
+  const [hasPsaPage2, setHasPsaPage2] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const UPPERCASE_FIELDS = new Set<keyof EnrollmentFormPayload>([
+    "last_name",
+    "first_name",
+    "middle_name",
+    "extension",
+    "guardian_name",
+    "origin_school_name",
+  ]);
+
+  const updateField = <K extends keyof EnrollmentFormPayload>(
+    key: K,
+    value: EnrollmentFormPayload[K]
+  ) => {
+    const nextVal =
+      UPPERCASE_FIELDS.has(key) && typeof value === "string"
+        ? (value.toUpperCase() as EnrollmentFormPayload[K])
+        : value;
+    setForm((prev) => ({ ...prev, [key]: nextVal }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const cleanLrn = form.lrn.replace(/\D/g, "");
+    if (cleanLrn.length !== 12) {
+      const msg = "LRN must be exactly 12 digits.";
+      setError(msg);
+      toast({ type: "warning", title: "Check LRN", message: msg });
+      return;
+    }
+
+    if (!form.parent_id_front) {
+      const msg =
+        "Please capture or upload the FRONT of the Parent/Guardian's Valid Government ID.";
+      setError(msg);
+      toast({ type: "warning", title: "Parent ID Front Required", message: msg });
+      return;
+    }
+
+    if (!form.parent_id_back) {
+      const msg =
+        "Please capture or upload the BACK of the Parent/Guardian's Valid Government ID.";
+      setError(msg);
+      toast({ type: "warning", title: "Parent ID Back Required", message: msg });
+      return;
+    }
+
+    if (!form.psa_page1) {
+      const msg =
+        "Please capture or upload Page 1 of the Student's PSA Birth Certificate.";
+      setError(msg);
+      toast({ type: "warning", title: "PSA Page 1 Required", message: msg });
+      return;
+    }
+
+    if (hasPsaPage2 && !form.psa_page2) {
+      const msg =
+        "You indicated PSA has Page 2. Please capture or upload Page 2.";
+      setError(msg);
+      toast({ type: "warning", title: "PSA Page 2 Required", message: msg });
+      return;
+    }
+
+    if (!form.privacy_accepted) {
+      const msg =
+        "Please read and check the Data Privacy & Authenticity Disclaimer before submitting.";
+      setError(msg);
+      toast({ type: "warning", title: "Disclaimer Required", message: msg });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/social-enrollments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, lrn: cleanLrn }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error || "Failed to submit registration.";
+        setError(msg);
+        toast({ type: "error", title: "Submission Failed", message: msg });
+        return;
+      }
+
+      setForm(INITIAL_SOCIAL_FORM);
+      setHasPsaPage2(false);
+      toast({
+        type: "success",
+        title: "Registered via Official FB Post Link!",
+        message: `Ticket ${data.enrollment.ticket_code} sent to ${data.enrollment.guardian_email}.`,
+      });
+      onSubmitted(data.enrollment, data.emailResult);
+    } catch {
+      const msg = "Network error while submitting registration.";
+      setError(msg);
+      toast({ type: "error", title: "Network Error", message: msg });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const inputClass =
+    "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 lg:py-3 text-sm lg:text-base text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20";
+  const labelClass =
+    "mb-1.5 block text-xs lg:text-sm font-bold uppercase tracking-wide text-slate-700";
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/95 p-4 text-sm text-blue-950 shadow-xs sm:p-5">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-blue-700" />
+          <div>
+            <h2 className="text-base font-extrabold text-blue-900">
+              Official Social Media Online Pre-Registration (Grades 7–10)
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-blue-800 sm:text-sm">
+              To prevent fake or spam registrations, this link requires a clear{" "}
+              <strong>Parent/Guardian Government Valid ID (Front &amp; Back)</strong>{" "}
+              and the learner&apos;s{" "}
+              <strong>PSA Birth Certificate</strong>. Your Enrollment Ticket
+              will be sent to your email for your scheduled verification at Las
+              Piñas CAA National High School.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          {/* Learner Info */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <User className="h-5 w-5 text-blue-700" />
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
+                Learner Personal Information
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className={labelClass} htmlFor="s_last_name">
+                  LAST NAME <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="s_last_name"
+                  type="text"
+                  required
+                  value={form.last_name}
+                  onChange={(e) => updateField("last_name", e.target.value)}
+                  placeholder="DELA CRUZ"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="s_first_name">
+                  FIRST NAME <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="s_first_name"
+                  type="text"
+                  required
+                  value={form.first_name}
+                  onChange={(e) => updateField("first_name", e.target.value)}
+                  placeholder="JUAN"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="s_middle_name">
+                  MIDDLE NAME
+                </label>
+                <input
+                  id="s_middle_name"
+                  type="text"
+                  value={form.middle_name}
+                  onChange={(e) => updateField("middle_name", e.target.value)}
+                  placeholder="SANTOS"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="s_extension">
+                  EXTENSION
+                </label>
+                <input
+                  id="s_extension"
+                  type="text"
+                  value={form.extension}
+                  onChange={(e) => updateField("extension", e.target.value)}
+                  placeholder="JR., III"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className={labelClass}>
+                  SEX <span className="text-rose-600">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["Male", "Female"] as SexOption[]).map((option) => (
+                    <label
+                      key={option}
+                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                        form.sex === option
+                          ? "border-blue-600 bg-blue-50 text-blue-700"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="s_sex"
+                        value={option}
+                        checked={form.sex === option}
+                        onChange={() => updateField("sex", option)}
+                        className="sr-only"
+                      />
+                      {option}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="s_lrn">
+                  LRN (12-Digit) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="s_lrn"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={12}
+                  required
+                  value={form.lrn}
+                  onChange={(e) =>
+                    updateField("lrn", e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="100000000000"
+                  className={`${inputClass} font-mono`}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor="s_birthdate">
+                  BIRTHDATE <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="s_birthdate"
+                  type="date"
+                  required
+                  value={form.birthdate}
+                  onChange={(e) => updateField("birthdate", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Address & Guardian */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <MapPin className="h-5 w-5 text-blue-700" />
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
+                Residential Address &amp; Guardian Contact
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className={labelClass}>HOUSE NUMBER</label>
+                <input
+                  type="text"
+                  value={form.house_number}
+                  onChange={(e) => updateField("house_number", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>STREET</label>
+                <input
+                  type="text"
+                  value={form.street}
+                  onChange={(e) => updateField("street", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>
+                  BARANGAY <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.barangay}
+                  onChange={(e) => updateField("barangay", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>
+                  CITY ADDRESS <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.city_address}
+                  onChange={(e) => updateField("city_address", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className={labelClass}>
+                  GUARDIAN&apos;S NAME <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.guardian_name}
+                  onChange={(e) => updateField("guardian_name", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>
+                  GUARDIAN&apos;S CONTACT #{" "}
+                  <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={form.guardian_contact}
+                  onChange={(e) =>
+                    updateField("guardian_contact", e.target.value)
+                  }
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>
+                  GUARDIAN&apos;S EMAIL <span className="text-rose-600">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    required
+                    value={form.guardian_email}
+                    onChange={(e) =>
+                      updateField("guardian_email", e.target.value)
+                    }
+                    placeholder="parent@email.com"
+                    className={`${inputClass} pl-9`}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Grade Level, Origin School, Average, PWD/SNED */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <School className="h-5 w-5 text-blue-700" />
+              <h2 className="text-base font-bold text-slate-900 lg:text-lg">
+                Grade Level, Origin School &amp; Learner Details
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelClass}>
+                  GRADE LEVEL <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  value={form.grade_level}
+                  onChange={(e) =>
+                    updateField("grade_level", e.target.value as GradeLevel)
+                  }
+                  className={inputClass}
+                >
+                  <option value="Grade 7">Grade 7</option>
+                  <option value="Grade 8">Grade 8</option>
+                  <option value="Grade 9">Grade 9</option>
+                  <option value="Grade 10">Grade 10</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelClass}>
+                  STUDENT TYPE <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  value={form.student_type}
+                  onChange={(e) =>
+                    updateField("student_type", e.target.value as StudentType)
+                  }
+                  className={inputClass}
+                >
+                  <option value="Incoming Grade 7">Incoming Grade 7</option>
+                  <option value="Transferee">Transferee</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className={labelClass}>ORIGIN SCHOOL TYPE</label>
+                <select
+                  value={form.origin_school_type}
+                  onChange={(e) =>
+                    updateField(
+                      "origin_school_type",
+                      e.target.value as OriginSchoolType | ""
+                    )
+                  }
+                  className={inputClass}
+                >
+                  <option value="">Select Public / Private</option>
+                  <option value="Public School">Public School</option>
+                  <option value="Private School">Private School</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelClass}>PREVIOUS SCHOOL NAME</label>
+                <input
+                  type="text"
+                  value={form.origin_school_name}
+                  onChange={(e) =>
+                    updateField("origin_school_name", e.target.value)
+                  }
+                  placeholder="CAA ELEMENTARY SCHOOL"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>GENERAL AVERAGE (SF9)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="60"
+                  max="100"
+                  value={form.general_average}
+                  onChange={(e) =>
+                    updateField("general_average", e.target.value)
+                  }
+                  placeholder="e.g. 89.5"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <label className={labelClass}>
+                IS THE STUDENT PART OF PWD OR SNED?
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { value: "None", label: "No (Regular)" },
+                    { value: "PWD", label: "Yes — PWD" },
+                    { value: "SNED", label: "Yes — SNED" },
+                  ] as Array<{ value: PwdSnedType; label: string }>
+                ).map((opt) => (
+                  <label
+                    key={opt.value}
+                    className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-center text-xs font-semibold transition sm:text-sm ${
+                      form.pwd_sned === opt.value
+                        ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="s_pwd_sned"
+                      value={opt.value}
+                      checked={form.pwd_sned === opt.value}
+                      onChange={() => updateField("pwd_sned", opt.value)}
+                      className="sr-only"
+                    />
+                    {opt.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Required Verification Documents: Parent Valid Gov ID (Front & Back) + PSA Birth Certificate (Page 1 & Page 2) */}
+          <section className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
+            <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
+              <FileCheck2 className="h-5 w-5 text-blue-700" />
+              <div>
+                <h2 className="text-base font-bold text-slate-900 lg:text-lg">
+                  Required Verification Documents (Anti-Fake Info Check)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Point your camera inside the box — it turns green and
+                  auto-captures when clear and valid.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <SmartDocumentCapture
+                label="Parent / Guardian Valid Gov ID (FRONT)"
+                subtitle="Fit the front of the valid ID inside the rectangular box."
+                mode="id"
+                required
+                value={form.parent_id_front ?? ""}
+                onChange={(v) => updateField("parent_id_front", v)}
+              />
+
+              <SmartDocumentCapture
+                label="Parent / Guardian Valid Gov ID (BACK)"
+                subtitle="Fit the back of the same valid ID inside the box."
+                mode="id"
+                required
+                value={form.parent_id_back ?? ""}
+                onChange={(v) => updateField("parent_id_back", v)}
+              />
+            </div>
+
+            <div className="mt-4 space-y-4">
+              <SmartDocumentCapture
+                label="Student's PSA Birth Certificate (Page 1)"
+                subtitle="Make sure the entire PSA Birth Certificate is clear and readable."
+                mode="psa"
+                required
+                value={form.psa_page1 ?? ""}
+                onChange={(v) => updateField("psa_page1", v)}
+              />
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={hasPsaPage2}
+                  onChange={(e) => {
+                    setHasPsaPage2(e.target.checked);
+                    if (!e.target.checked) updateField("psa_page2", "");
+                  }}
+                  className="h-4 w-4 rounded text-blue-600"
+                />
+                <span>
+                  My child&apos;s PSA Birth Certificate has a{" "}
+                  <strong>Page 2</strong> (check to capture Page 2)
+                </span>
+              </label>
+
+              {hasPsaPage2 && (
+                <SmartDocumentCapture
+                  label="Student's PSA Birth Certificate (Page 2)"
+                  subtitle="Capture or upload Page 2 clearly."
+                  mode="psa"
+                  required
+                  value={form.psa_page2 ?? ""}
+                  onChange={(v) => updateField("psa_page2", v)}
+                />
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Student ID Photo + Disclaimer + Submit */}
+        <div className="space-y-6 lg:col-span-4">
+          <div className="sticky top-6 space-y-5 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
+            <IdPhotoCapture
+              value={form.id_photo}
+              onChange={(photo) => updateField("id_photo", photo)}
+            />
+
+            {/* Disclaimer & Privacy Checkbox */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+              <label className="flex cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  required
+                  checked={Boolean(form.privacy_accepted)}
+                  onChange={(e) =>
+                    updateField("privacy_accepted", e.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded text-blue-700"
+                />
+                <span className="leading-relaxed">
+                  <strong>Privacy &amp; Authenticity Disclaimer:</strong>{" "}
+                  Submitting this form means I understand and certify that all
+                  information, Government ID, and PSA Birth Certificate uploaded
+                  are true and authentic. I voluntarily consent to Las Piñas CAA
+                  National High School processing this data under the Data
+                  Privacy Act (RA 10173) for enrollment verification.
+                </span>
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-blue-900">
+              <div className="mb-1 flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="h-4 w-4 text-blue-600" />
+                Official FB Post Registration
+              </div>
+              <p className="leading-relaxed text-blue-800">
+                Your transaction ticket will be emailed right away. Our
+                enrollment team will schedule your physical check at school.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Submitting &amp; Verifying...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Submit Pre-Registration
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

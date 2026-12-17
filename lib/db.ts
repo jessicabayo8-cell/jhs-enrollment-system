@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type {
+  AttendanceStatus,
   EnrollmentFormPayload,
   EnrollmentRecord,
   EnrollmentStats,
@@ -9,6 +10,7 @@ import type {
   GradeLevel,
   OriginSchoolType,
   PwdSnedType,
+  RegistrationSource,
   SexOption,
   StudentType,
 } from "./types";
@@ -94,6 +96,14 @@ function getDb(): DatabaseSync {
     ["origin_school_name", "TEXT NOT NULL DEFAULT ''"],
     ["pwd_sned", "TEXT NOT NULL DEFAULT 'None'"],
     ["general_average", "TEXT NOT NULL DEFAULT ''"],
+    ["registration_source", "TEXT NOT NULL DEFAULT 'Direct / Walk-In'"],
+    ["scheduled_visit_date", "TEXT NOT NULL DEFAULT ''"],
+    ["attendance_status", "TEXT NOT NULL DEFAULT 'Pending Schedule'"],
+    ["parent_id_front", "TEXT NOT NULL DEFAULT ''"],
+    ["parent_id_back", "TEXT NOT NULL DEFAULT ''"],
+    ["psa_page1", "TEXT NOT NULL DEFAULT ''"],
+    ["psa_page2", "TEXT NOT NULL DEFAULT ''"],
+    ["privacy_accepted", "INTEGER NOT NULL DEFAULT 0"],
   ];
 
   for (const [colName, colDef] of migrations) {
@@ -152,6 +162,14 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     section: String(row.section || "To Be Assigned"),
     room_number: String(row.room_number || "To Be Assigned"),
     school_year: String(row.school_year ?? "SY 2026-2027"),
+    registration_source: (String(row.registration_source || "Direct / Walk-In") as RegistrationSource),
+    scheduled_visit_date: String(row.scheduled_visit_date ?? ""),
+    attendance_status: (String(row.attendance_status || "Pending Schedule") as AttendanceStatus),
+    parent_id_front: String(row.parent_id_front ?? ""),
+    parent_id_back: String(row.parent_id_back ?? ""),
+    psa_page1: String(row.psa_page1 ?? ""),
+    psa_page2: String(row.psa_page2 ?? ""),
+    privacy_accepted: Boolean(row.privacy_accepted),
     status: normalizedStatus,
     email_status: String(row.email_status ?? "Queued"),
     created_at: String(row.created_at),
@@ -187,14 +205,16 @@ export function createEnrollment(
       guardian_name, guardian_contact, guardian_email,
       grade_level, student_type, origin_school_type, origin_school_name, pwd_sned, general_average,
       missing_psa, missing_sf9, missing_good_moral, promised_submission_date,
-      id_photo, status, email_status
+      id_photo, registration_source, parent_id_front, parent_id_back, psa_page1, psa_page2, privacy_accepted,
+      status, email_status
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?,
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
-      ?, ?, ?
+      ?, ?, ?, ?, ?, ?, ?,
+      ?, ?
     )
   `);
 
@@ -225,6 +245,12 @@ export function createEnrollment(
     payload.missing_good_moral ? 1 : 0,
     payload.promised_submission_date || "",
     payload.id_photo || "",
+    payload.registration_source || "Direct / Walk-In",
+    payload.parent_id_front || "",
+    payload.parent_id_back || "",
+    payload.psa_page1 || "",
+    payload.psa_page2 || "",
+    payload.privacy_accepted ? 1 : 0,
     initialStatus,
     emailStatus
   );
@@ -313,6 +339,8 @@ export function updateEnrollment(
       section: string;
       room_number: string;
       school_year: string;
+      scheduled_visit_date: string;
+      attendance_status: AttendanceStatus;
     }
   >
 ): EnrollmentRecord | null {
@@ -435,6 +463,12 @@ export function updateEnrollment(
         ? updates.room_number.trim() || "To Be Assigned"
         : existing.room_number,
     school_year: updates.school_year ?? existing.school_year,
+    scheduled_visit_date:
+      updates.scheduled_visit_date !== undefined
+        ? updates.scheduled_visit_date
+        : existing.scheduled_visit_date,
+    attendance_status:
+      updates.attendance_status ?? existing.attendance_status,
   };
 
   db.prepare(
@@ -446,6 +480,7 @@ export function updateEnrollment(
          missing_psa = ?, missing_sf9 = ?, missing_good_moral = ?, missing_sf10 = 0, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
          drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, room_number = ?, school_year = ?,
+         scheduled_visit_date = ?, attendance_status = ?,
          updated_at = datetime('now')
      WHERE id = ?`
   ).run(
@@ -483,6 +518,8 @@ export function updateEnrollment(
     next.section,
     next.room_number,
     next.school_year,
+    next.scheduled_visit_date,
+    next.attendance_status,
     id
   );
 

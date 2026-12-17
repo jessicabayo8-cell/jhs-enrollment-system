@@ -11,7 +11,11 @@ import {
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
 } from "@/lib/googleSync";
-import type { EnrollmentFormPayload, EnrollmentStatus } from "@/lib/types";
+import type {
+  AttendanceStatus,
+  EnrollmentFormPayload,
+  EnrollmentStatus,
+} from "@/lib/types";
 
 export async function GET(
   _request: NextRequest,
@@ -53,7 +57,11 @@ export async function PATCH(
 
     await restoreEnrollmentsIfEmpty();
     const body = (await request.json()) as Partial<
-      EnrollmentFormPayload & { status: EnrollmentStatus }
+      EnrollmentFormPayload & {
+        status: EnrollmentStatus;
+        scheduled_visit_date: string;
+        attendance_status: AttendanceStatus;
+      }
     >;
 
     if (body.lrn !== undefined) {

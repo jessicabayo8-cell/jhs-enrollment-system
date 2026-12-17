@@ -317,6 +317,10 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
             missing_good_moral: row["MISSING GOOD MORAL"] === "YES",
             promised_submission_date: row["PROMISED SUBMISSION DATE"] || "",
             id_photo: "",
+            registration_source:
+              row["REGISTRATION SOURCE"] === "Official FB Post Link"
+                ? "Official FB Post Link"
+                : "Direct / Walk-In",
           },
           "Restored from Drive"
         );
@@ -326,6 +330,13 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
           assigned_tab: row["ASSIGNED TAB"] || "",
           section: row["SECTION"] || "To Be Assigned",
           room_number: row["ROOM NUMBER"] || "To Be Assigned",
+          scheduled_visit_date: row["SCHEDULED VISIT"] || "",
+          attendance_status:
+            row["ATTENDANCE"] === "Scheduled" ||
+            row["ATTENDANCE"] === "Showed Up" ||
+            row["ATTENDANCE"] === "No Show"
+              ? row["ATTENDANCE"]
+              : "Pending Schedule",
         });
         restored++;
       } catch {
@@ -412,6 +423,33 @@ export async function syncEnrollmentDriveAndSheets(options?: {
           base64: kBuf.toString("base64"),
         });
         foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${subPath}/Kasunduan`);
+      }
+
+      // Upload Parent Gov ID (Front/Back) & PSA Birth Certificate (Page 1/2) for Official FB Post Link
+      const docPairs: Array<[string, string]> = [
+        [record.parent_id_front, `ParentID_Front_${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`],
+        [record.parent_id_back, `ParentID_Back_${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`],
+        [record.psa_page1, `PSA_Page1_${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`],
+        [record.psa_page2, `PSA_Page2_${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`],
+      ];
+      for (const [docData, docFilename] of docPairs) {
+        if (docData && docData.startsWith("data:image/")) {
+          const dBuf = dataUrlToBuffer(docData);
+          if (dBuf) {
+            const docFolder =
+              record.registration_source === "Official FB Post Link"
+                ? `Official FB Post Link/${subPath}/Verification Docs`
+                : `${subPath}/Verification Docs`;
+            filesPayload.push({
+              kind: "doc",
+              folderPath: docFolder,
+              filename: docFilename,
+              mimeType: "image/jpeg",
+              base64: dBuf.toString("base64"),
+            });
+            foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${docFolder}`);
+          }
+        }
       }
     }
 

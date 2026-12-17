@@ -257,6 +257,80 @@ export default function StudentProfileModal({
             </p>
           </div>
 
+          {/* Official FB Post Verification Docs (Parent Gov ID & PSA) */}
+          {(record.registration_source === "Official FB Post Link" ||
+            record.parent_id_front ||
+            record.psa_page1) && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 text-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
+                  Source: {record.registration_source}
+                </span>
+                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">
+                  Attendance: {record.attendance_status || "Pending Schedule"}
+                  {record.scheduled_visit_date
+                    ? ` (${formatReadableDate(record.scheduled_visit_date)})`
+                    : ""}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {record.parent_id_front && (
+                  <div>
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      Parent ID (Front)
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={record.parent_id_front}
+                      alt="Parent ID Front"
+                      className="h-24 w-full rounded-lg border border-slate-200 bg-white object-cover"
+                    />
+                  </div>
+                )}
+                {record.parent_id_back && (
+                  <div>
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      Parent ID (Back)
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={record.parent_id_back}
+                      alt="Parent ID Back"
+                      className="h-24 w-full rounded-lg border border-slate-200 bg-white object-cover"
+                    />
+                  </div>
+                )}
+                {record.psa_page1 && (
+                  <div>
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      PSA Birth Cert (Page 1)
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={record.psa_page1}
+                      alt="PSA Page 1"
+                      className="h-24 w-full rounded-lg border border-slate-200 bg-white object-cover"
+                    />
+                  </div>
+                )}
+                {record.psa_page2 && (
+                  <div>
+                    <span className="mb-1 block text-[11px] font-semibold text-slate-600">
+                      PSA Birth Cert (Page 2)
+                    </span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={record.psa_page2}
+                      alt="PSA Page 2"
+                      className="h-24 w-full rounded-lg border border-slate-200 bg-white object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Requirements Status */}
           {hasMissing && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">

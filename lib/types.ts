@@ -8,6 +8,10 @@ export type OriginSchoolType = "Public School" | "Private School";
 
 export type PwdSnedType = "None" | "PWD" | "SNED";
 
+export type RegistrationSource = "Direct / Walk-In" | "Official FB Post Link";
+
+export type AttendanceStatus = "Pending Schedule" | "Scheduled" | "Showed Up" | "No Show";
+
 export type EnrollmentStatus = "Enrolled" | "Temporarily Enrolled" | "Pending";
 
 export interface EnrollmentRecord {
@@ -45,6 +49,14 @@ export interface EnrollmentRecord {
   section: string;
   room_number: string;
   school_year: string;
+  registration_source: RegistrationSource;
+  scheduled_visit_date: string;
+  attendance_status: AttendanceStatus;
+  parent_id_front: string;
+  parent_id_back: string;
+  psa_page1: string;
+  psa_page2: string;
+  privacy_accepted: boolean;
   status: EnrollmentStatus;
   email_status: string;
   created_at: string;
@@ -108,6 +120,12 @@ export interface EnrollmentFormPayload {
   missing_good_moral: boolean;
   promised_submission_date: string;
   id_photo: string;
+  registration_source?: RegistrationSource;
+  parent_id_front?: string;
+  parent_id_back?: string;
+  psa_page1?: string;
+  psa_page2?: string;
+  privacy_accepted?: boolean;
 }
 
 export interface EnrollmentStats {

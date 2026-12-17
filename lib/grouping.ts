@@ -36,6 +36,9 @@ export const EXACT_SPREADSHEET_HEADERS = [
   "ASSIGNED TAB",
   "SECTION",
   "ROOM NUMBER",
+  "REGISTRATION SOURCE",
+  "SCHEDULED VISIT",
+  "ATTENDANCE",
 ] as const;
 
 export function compareStudentsAlphabetically(
@@ -334,5 +337,8 @@ export function enrollmentToSpreadsheetRow(
     assignedTab,
     record.section || "To Be Assigned",
     record.room_number || "To Be Assigned",
+    record.registration_source || "Direct / Walk-In",
+    record.scheduled_visit_date || "",
+    record.attendance_status || "Pending Schedule",
   ];
 }

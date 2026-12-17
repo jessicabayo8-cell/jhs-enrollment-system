@@ -36,6 +36,7 @@ import StudentProfileModal from "./StudentProfileModal";
 import { useFeedback } from "./FeedbackProvider";
 import { formatReadableDate, resolveStudentPhotoSrc } from "@/lib/photoUtils";
 import type {
+  AttendanceStatus,
   DriveSyncSummary,
   EnrollmentRecord,
   EnrollmentStats,
@@ -62,7 +63,9 @@ export default function RegistrarDashboard({
   const [tabsSummary, setTabsSummary] = useState<SpreadsheetTabGroup[]>([]);
   const [lastSync, setLastSync] = useState<DriveSyncSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<"records" | "tabs">("records");
+  const [viewMode, setViewMode] = useState<"records" | "fb-post" | "tabs">(
+    "records"
+  );
   const [editingRecord, setEditingRecord] = useState<EnrollmentRecord | null>(
     null
   );
@@ -230,13 +233,48 @@ export default function RegistrarDashboard({
     };
   }, [fetchDashboard, viewMode, editingRecord]);
 
+  const activeSourceRecords =
+    viewMode === "fb-post"
+      ? records.filter(
+          (r) => r.registration_source === "Official FB Post Link"
+        )
+      : records;
+
   const gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const;
   const groupedByGrade = gradeLevels
     .map((grade) => ({
       grade,
-      students: records.filter((r) => r.grade_level === grade),
+      students: activeSourceRecords.filter((r) => r.grade_level === grade),
     }))
     .filter((g) => g.students.length > 0);
+
+  const handleAttendanceUpdate = async (
+    id: number,
+    updates: {
+      scheduled_visit_date?: string;
+      attendance_status?: AttendanceStatus;
+    }
+  ) => {
+    const res = await fetch(`/api/enrollments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    if (res.ok) {
+      toast({
+        type: "success",
+        title: "Schedule / Attendance Updated",
+        message: "Saved and synced to Google Sheets.",
+      });
+      fetchDashboard(true);
+    } else {
+      toast({
+        type: "error",
+        title: "Update Failed",
+        message: "Could not save schedule or attendance.",
+      });
+    }
+  };
 
   const handleStatusChange = async (id: number, status: EnrollmentStatus) => {
     const res = await fetch(`/api/enrollments/${id}`, {
@@ -708,6 +746,24 @@ export default function RegistrarDashboard({
           </button>
           <button
             type="button"
+            onClick={() => setViewMode("fb-post")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm lg:text-base ${
+              viewMode === "fb-post"
+                ? "bg-blue-700 text-white shadow-xs"
+                : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            Official FB Post Link (
+            {
+              records.filter(
+                (r) => r.registration_source === "Official FB Post Link"
+              ).length
+            }
+            )
+          </button>
+          <button
+            type="button"
             onClick={() => setViewMode("tabs")}
             className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm lg:text-base ${
               viewMode === "tabs"
@@ -721,6 +777,22 @@ export default function RegistrarDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const fbUrl = `${window.location.origin}/social-register`;
+              await navigator.clipboard.writeText(fbUrl);
+              toast({
+                type: "success",
+                title: "Official FB Post Link Copied!",
+                message: fbUrl,
+              });
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-blue-50 px-3.5 py-2.5 text-xs font-bold text-blue-800 shadow-xs transition hover:bg-blue-100 sm:text-sm"
+          >
+            <Copy className="h-4 w-4" />
+            Copy FB Post Link
+          </button>
           {userRole === "developer" && (
             <button
               type="button"
@@ -836,8 +908,17 @@ export default function RegistrarDashboard({
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <p className="text-xs font-semibold text-slate-600">
-                Showing <strong>{records.length}</strong> enrollee(s) arranged
-                by Grade Level
+                {viewMode === "fb-post" ? (
+                  <span className="text-sm font-extrabold text-blue-900">
+                    List of Students Registered through Official FB Post Link (
+                    {activeSourceRecords.length})
+                  </span>
+                ) : (
+                  <>
+                    Showing <strong>{activeSourceRecords.length}</strong>{" "}
+                    enrollee(s) arranged by Grade Level
+                  </>
+                )}
               </p>
               <div className="flex items-center gap-2">
                 <button
@@ -1311,6 +1392,58 @@ export default function RegistrarDashboard({
                                         </option>
                                         <option value="Pending">Pending</option>
                                       </select>
+                                      {r.registration_source ===
+                                        "Official FB Post Link" && (
+                                        <div className="mt-1 flex flex-col gap-1 rounded-lg border border-blue-200 bg-blue-50/70 p-1.5 text-[10px]">
+                                          <span className="font-bold text-blue-800">
+                                            Official FB Post Link
+                                          </span>
+                                          <input
+                                            type="date"
+                                            value={r.scheduled_visit_date || ""}
+                                            onChange={(e) =>
+                                              handleAttendanceUpdate(r.id, {
+                                                scheduled_visit_date:
+                                                  e.target.value,
+                                                attendance_status:
+                                                  r.attendance_status ===
+                                                  "Pending Schedule"
+                                                    ? "Scheduled"
+                                                    : r.attendance_status,
+                                              })
+                                            }
+                                            className="rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px]"
+                                            title="Schedule School Visit Date"
+                                          />
+                                          <select
+                                            value={
+                                              r.attendance_status ||
+                                              "Pending Schedule"
+                                            }
+                                            onChange={(e) =>
+                                              handleAttendanceUpdate(r.id, {
+                                                attendance_status: e.target
+                                                  .value as AttendanceStatus,
+                                              })
+                                            }
+                                            className="rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold"
+                                            aria-label="Attendance status"
+                                          >
+                                            <option value="Pending Schedule">
+                                              Pending Schedule
+                                            </option>
+                                            <option value="Scheduled">
+                                              Scheduled
+                                            </option>
+                                            <option value="Showed Up">
+                                              ✓ Showed Up
+                                            </option>
+                                            <option value="No Show">
+                                              ✕ No Show
+                                            </option>
+                                          </select>
+                                        </div>
+                                      )}
                                       {r.status === "Temporarily Enrolled" && (
                                         <button
                                           type="button"
