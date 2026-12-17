@@ -53,6 +53,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!body.parent_id_type || !String(body.parent_id_type).trim()) {
+      return NextResponse.json(
+        { error: "Please select the Parent/Guardian's Valid Government ID Type." },
+        { status: 400 }
+      );
+    }
+
     if (!body.parent_id_front || !String(body.parent_id_front).startsWith("data:image/")) {
       return NextResponse.json(
         { error: "Please capture or upload the FRONT of the Parent/Guardian's Valid Government ID." },
@@ -113,6 +120,7 @@ export async function POST(request: NextRequest) {
       promised_submission_date: String(body.promised_submission_date ?? ""),
       id_photo: String(body.id_photo ?? ""),
       registration_source: "Official FB Post Link",
+      parent_id_type: body.parent_id_type,
       parent_id_front: String(body.parent_id_front),
       parent_id_back: String(body.parent_id_back),
       psa_page1: String(body.psa_page1),

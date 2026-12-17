@@ -37,6 +37,7 @@ export const EXACT_SPREADSHEET_HEADERS = [
   "SECTION",
   "ROOM NUMBER",
   "REGISTRATION SOURCE",
+  "PARENT ID TYPE",
   "SCHEDULED VISIT",
   "ATTENDANCE",
 ] as const;
@@ -338,6 +339,7 @@ export function enrollmentToSpreadsheetRow(
     record.section || "To Be Assigned",
     record.room_number || "To Be Assigned",
     record.registration_source || "Direct / Walk-In",
+    record.parent_id_type || "",
     record.scheduled_visit_date || "",
     record.attendance_status || "Pending Schedule",
   ];

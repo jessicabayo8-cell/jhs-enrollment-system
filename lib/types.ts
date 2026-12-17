@@ -8,6 +8,16 @@ export type OriginSchoolType = "Public School" | "Private School";
 
 export type PwdSnedType = "None" | "PWD" | "SNED";
 
+export type ParentIdType =
+  | "National ID (PhilSys)"
+  | "Driver's License (LTO)"
+  | "Passport"
+  | "PRC ID"
+  | "Postal ID"
+  | "UMID / SSS ID"
+  | "Voter's ID"
+  | "Senior Citizen / PWD ID";
+
 export type RegistrationSource = "Direct / Walk-In" | "Official FB Post Link";
 
 export type AttendanceStatus = "Pending Schedule" | "Scheduled" | "Showed Up" | "No Show";
@@ -52,6 +62,7 @@ export interface EnrollmentRecord {
   registration_source: RegistrationSource;
   scheduled_visit_date: string;
   attendance_status: AttendanceStatus;
+  parent_id_type: ParentIdType | "";
   parent_id_front: string;
   parent_id_back: string;
   psa_page1: string;
@@ -121,6 +132,7 @@ export interface EnrollmentFormPayload {
   promised_submission_date: string;
   id_photo: string;
   registration_source?: RegistrationSource;
+  parent_id_type?: ParentIdType | "";
   parent_id_front?: string;
   parent_id_back?: string;
   psa_page1?: string;

@@ -22,6 +22,7 @@ import type {
   EnrollmentRecord,
   GradeLevel,
   OriginSchoolType,
+  ParentIdType,
   PwdSnedType,
   SexOption,
   StudentType,
@@ -61,6 +62,7 @@ const INITIAL_SOCIAL_FORM: EnrollmentFormPayload = {
   promised_submission_date: "",
   id_photo: "",
   registration_source: "Official FB Post Link",
+  parent_id_type: "",
   parent_id_front: "",
   parent_id_back: "",
   psa_page1: "",
@@ -106,6 +108,14 @@ export default function SocialEnrollmentForm({
       const msg = "LRN must be exactly 12 digits.";
       setError(msg);
       toast({ type: "warning", title: "Check LRN", message: msg });
+      return;
+    }
+
+    if (!form.parent_id_type) {
+      const msg =
+        "Please select the Parent/Guardian's Valid Government ID Type first.";
+      setError(msg);
+      toast({ type: "warning", title: "Select ID Type", message: msg });
       return;
     }
 
@@ -591,11 +601,48 @@ export default function SocialEnrollmentForm({
               </div>
             </div>
 
+            <div className="mb-4">
+              <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700">
+                Parent / Guardian Valid Government ID Type{" "}
+                <span className="text-rose-600">*</span>
+              </label>
+              <select
+                required
+                value={form.parent_id_type ?? ""}
+                onChange={(e) => {
+                  const nextType = e.target.value as ParentIdType | "";
+                  setForm((prev) => ({
+                    ...prev,
+                    parent_id_type: nextType,
+                    parent_id_front: "",
+                    parent_id_back: "",
+                  }));
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              >
+                <option value="">-- Select Valid Government ID Type --</option>
+                <option value="National ID (PhilSys)">National ID (PhilSys)</option>
+                <option value="Driver's License (LTO)">Driver&apos;s License (LTO)</option>
+                <option value="Passport">Passport</option>
+                <option value="PRC ID">PRC ID</option>
+                <option value="Postal ID">Postal ID</option>
+                <option value="UMID / SSS ID">UMID / SSS ID</option>
+                <option value="Voter's ID">Voter&apos;s ID</option>
+                <option value="Senior Citizen / PWD ID">Senior Citizen / PWD ID</option>
+              </select>
+              <p className="mt-1 text-[11px] text-slate-500">
+                The system will verify via OCR that your uploaded ID matches the
+                selected ID type (e.g., PRC ID must show PRC).
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <SmartDocumentCapture
                 label="Parent / Guardian Valid Gov ID (FRONT)"
-                subtitle="Fit the front of the valid ID inside the rectangular box."
+                subtitle="Fit the front of the selected valid ID inside the box."
                 mode="id"
+                side="front"
+                expectedIdType={form.parent_id_type ?? ""}
                 required
                 value={form.parent_id_front ?? ""}
                 onChange={(v) => updateField("parent_id_front", v)}
@@ -605,6 +652,8 @@ export default function SocialEnrollmentForm({
                 label="Parent / Guardian Valid Gov ID (BACK)"
                 subtitle="Fit the back of the same valid ID inside the box."
                 mode="id"
+                side="back"
+                expectedIdType={form.parent_id_type ?? ""}
                 required
                 value={form.parent_id_back ?? ""}
                 onChange={(v) => updateField("parent_id_back", v)}

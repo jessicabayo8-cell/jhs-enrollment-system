@@ -265,6 +265,7 @@ export default function StudentProfileModal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-blue-900">
                   Source: {record.registration_source}
+                  {record.parent_id_type ? ` • ID Type: ${record.parent_id_type}` : ""}
                 </span>
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">
                   Attendance: {record.attendance_status || "Pending Schedule"}

@@ -9,6 +9,7 @@ import type {
   EnrollmentStatus,
   GradeLevel,
   OriginSchoolType,
+  ParentIdType,
   PwdSnedType,
   RegistrationSource,
   SexOption,
@@ -99,6 +100,7 @@ function getDb(): DatabaseSync {
     ["registration_source", "TEXT NOT NULL DEFAULT 'Direct / Walk-In'"],
     ["scheduled_visit_date", "TEXT NOT NULL DEFAULT ''"],
     ["attendance_status", "TEXT NOT NULL DEFAULT 'Pending Schedule'"],
+    ["parent_id_type", "TEXT NOT NULL DEFAULT ''"],
     ["parent_id_front", "TEXT NOT NULL DEFAULT ''"],
     ["parent_id_back", "TEXT NOT NULL DEFAULT ''"],
     ["psa_page1", "TEXT NOT NULL DEFAULT ''"],
@@ -165,6 +167,7 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     registration_source: (String(row.registration_source || "Direct / Walk-In") as RegistrationSource),
     scheduled_visit_date: String(row.scheduled_visit_date ?? ""),
     attendance_status: (String(row.attendance_status || "Pending Schedule") as AttendanceStatus),
+    parent_id_type: (String(row.parent_id_type ?? "") as ParentIdType | ""),
     parent_id_front: String(row.parent_id_front ?? ""),
     parent_id_back: String(row.parent_id_back ?? ""),
     psa_page1: String(row.psa_page1 ?? ""),
@@ -205,7 +208,7 @@ export function createEnrollment(
       guardian_name, guardian_contact, guardian_email,
       grade_level, student_type, origin_school_type, origin_school_name, pwd_sned, general_average,
       missing_psa, missing_sf9, missing_good_moral, promised_submission_date,
-      id_photo, registration_source, parent_id_front, parent_id_back, psa_page1, psa_page2, privacy_accepted,
+      id_photo, registration_source, parent_id_type, parent_id_front, parent_id_back, psa_page1, psa_page2, privacy_accepted,
       status, email_status
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
@@ -213,7 +216,7 @@ export function createEnrollment(
       ?, ?, ?,
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?
     )
   `);
@@ -246,6 +249,7 @@ export function createEnrollment(
     payload.promised_submission_date || "",
     payload.id_photo || "",
     payload.registration_source || "Direct / Walk-In",
+    payload.parent_id_type || "",
     payload.parent_id_front || "",
     payload.parent_id_back || "",
     payload.psa_page1 || "",
@@ -469,6 +473,10 @@ export function updateEnrollment(
         : existing.scheduled_visit_date,
     attendance_status:
       updates.attendance_status ?? existing.attendance_status,
+    parent_id_type:
+      updates.parent_id_type !== undefined
+        ? updates.parent_id_type
+        : existing.parent_id_type,
   };
 
   db.prepare(
@@ -480,7 +488,7 @@ export function updateEnrollment(
          missing_psa = ?, missing_sf9 = ?, missing_good_moral = ?, missing_sf10 = 0, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
          drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, room_number = ?, school_year = ?,
-         scheduled_visit_date = ?, attendance_status = ?,
+         scheduled_visit_date = ?, attendance_status = ?, parent_id_type = ?,
          updated_at = datetime('now')
      WHERE id = ?`
   ).run(
@@ -520,6 +528,7 @@ export function updateEnrollment(
     next.school_year,
     next.scheduled_visit_date,
     next.attendance_status,
+    next.parent_id_type,
     id
   );
 

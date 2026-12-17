@@ -13,14 +13,142 @@ import {
   X,
 } from "lucide-react";
 import { useFeedback } from "./FeedbackProvider";
+import type { ParentIdType } from "@/lib/types";
 
 interface SmartDocumentCaptureProps {
   label: string;
   subtitle: string;
   mode: "id" | "psa";
+  side?: "front" | "back";
+  expectedIdType?: ParentIdType | "";
   value: string;
   required?: boolean;
   onChange: (dataUrl: string) => void;
+}
+
+const REQUIRED_STEADY_FRAMES = 5;
+
+const ID_TYPE_KEYWORDS: Record<ParentIdType, string[]> = {
+  "PRC ID": [
+    "PRC",
+    "PROFESSIONAL REGULATION",
+    "REGULATION COMMISSION",
+    "PROFESSION",
+  ],
+  "National ID (PhilSys)": [
+    "PHILSYS",
+    "PAMBANSANG",
+    "PAGKAKAKILANLAN",
+    "PHILIPPINE IDENTIFICATION",
+    "PCN",
+    "PSA",
+  ],
+  "Driver's License (LTO)": [
+    "DRIVER",
+    "LTO",
+    "LAND TRANSPORTATION",
+    "LICENSE",
+    "RESTRICTIONS",
+    "DL CODE",
+  ],
+  Passport: [
+    "PASSPORT",
+    "PASAPORTE",
+    "FOREIGN AFFAIRS",
+    "DFA",
+    "PHL",
+  ],
+  "Postal ID": ["POSTAL", "PHLPOST", "PHILIPPINE POSTAL"],
+  "UMID / SSS ID": [
+    "UMID",
+    "SSS",
+    "SOCIAL SECURITY",
+    "UNIFIED MULTI",
+    "CRN",
+  ],
+  "Voter's ID": [
+    "COMELEC",
+    "VOTER",
+    "COMMISSION ON ELECTIONS",
+    "PRECINCT",
+  ],
+  "Senior Citizen / PWD ID": [
+    "SENIOR CITIZEN",
+    "OSCA",
+    "PWD",
+    "DISABILITY",
+    "NCDA",
+  ],
+};
+
+const PSA_STRONG_PHRASES = [
+  "CERTIFICATE OF LIVE BIRTH",
+  "PHILIPPINE STATISTICS",
+  "NATIONAL STATISTICS",
+  "CIVIL REGISTRAR",
+  "LIVE BIRTH",
+];
+
+const PSA_SUPPORTING_KEYWORDS = [
+  "PSA",
+  "REPUBLIC OF THE PHILIPPINES",
+  "DATE OF BIRTH",
+  "PLACE OF BIRTH",
+  "BIRTH",
+  "CHILD",
+  "SEX",
+  "FATHER",
+  "MOTHER",
+];
+
+function verifyOcrText(
+  rawText: string,
+  mode: "id" | "psa",
+  side: "front" | "back",
+  expectedIdType?: ParentIdType | ""
+): { valid: boolean; reason?: string } {
+  const normalized = rawText.toUpperCase().replace(/[^A-Z0-9\s]/g, " ");
+  const compact = normalized.replace(/\s+/g, "");
+
+  if (compact.length < 10) {
+    return {
+      valid: false,
+      reason:
+        "Walang mabasa na malinaw na text sa document. Siguraduhing maliwanag, malinaw, at nakasentro ang buong ID/PSA.",
+    };
+  }
+
+  if (mode === "id") {
+    if (side === "front" && expectedIdType) {
+      const keywords = ID_TYPE_KEYWORDS[expectedIdType] || [];
+      const matched = keywords.some((kw) => normalized.includes(kw));
+      if (!matched) {
+        return {
+          valid: false,
+          reason: `ID Mismatch: Hindi tugma sa piniling "${expectedIdType}". Siguraduhing tamang ${expectedIdType} (Front) ang hawak at malinaw ang title ng ID.`,
+        };
+      }
+    }
+    return { valid: true };
+  }
+
+  // PSA mode
+  const hasStrongPhrase = PSA_STRONG_PHRASES.some((phrase) =>
+    normalized.includes(phrase)
+  );
+  const supportHits = PSA_SUPPORTING_KEYWORDS.filter((kw) =>
+    normalized.includes(kw)
+  ).length;
+
+  if (!hasStrongPhrase && supportHits < 2) {
+    return {
+      valid: false,
+      reason:
+        "Invalid PSA Birth Certificate: Hindi ma-detect ang PSA / Certificate of Live Birth details. Ilagay sa maliwanag at patag na surface.",
+    };
+  }
+
+  return { valid: true };
 }
 
 interface QualityResult {
@@ -28,6 +156,7 @@ interface QualityResult {
   hint: string;
   brightness: number;
   sharpness: number;
+  lumaBuffer: Uint8Array;
 }
 
 function analyzeImageData(
@@ -41,6 +170,8 @@ function analyzeImageData(
   let count = 0;
   let edgeSum = 0;
   let edgeCount = 0;
+  const lumaBuffer = new Uint8Array(Math.ceil(w / 4) * Math.ceil(h / 4));
+  let bufIdx = 0;
 
   const lumAt = (x: number, y: number) => {
     const idx = (y * w + x) * 4;
@@ -56,6 +187,9 @@ function analyzeImageData(
       const c = lumAt(x, y);
       sumLum += c;
       count++;
+      if (y % 4 === 2 && x % 4 === 2 && bufIdx < lumaBuffer.length) {
+        lumaBuffer[bufIdx++] = Math.round(c);
+      }
 
       // Simple Laplacian edge magnitude
       const lap = Math.abs(
@@ -73,36 +207,40 @@ function analyzeImageData(
   const brightness = count > 0 ? sumLum / count : 0;
   const sharpness = edgeCount > 0 ? edgeSum / edgeCount : 0;
 
-  if (brightness < 50) {
+  if (brightness < 55) {
     return {
       ok: false,
       hint: "Madilim ang kuha — buksan ang ilaw (lit light) o lumipat sa maliwanag.",
       brightness,
       sharpness,
+      lumaBuffer,
     };
   }
-  if (brightness > 240) {
+  if (brightness > 238) {
     return {
       ok: false,
       hint: "Sobrang silaw/liwanag — iwasan ang glare ng ilaw.",
       brightness,
       sharpness,
+      lumaBuffer,
     };
   }
-  if (sharpness < 7.5) {
+  if (sharpness < 8.8) {
     return {
       ok: false,
-      hint: "Malabo o malayo — ilapit ng konti ang camera sa box, clean surface, at i-steady.",
+      hint: "Malabo o hindi nakatapat — ilagay nang maayos sa loob ng box, clean surface, at i-steady.",
       brightness,
       sharpness,
+      lumaBuffer,
     };
   }
 
   return {
     ok: true,
-    hint: "Clear & Valid! Auto-capturing...",
+    hint: "Aligned & clear! Hold steady...",
     brightness,
     sharpness,
+    lumaBuffer,
   };
 }
 
@@ -110,6 +248,8 @@ export default function SmartDocumentCapture({
   label,
   subtitle,
   mode,
+  side = "front",
+  expectedIdType = "",
   value,
   required = false,
   onChange,
@@ -120,9 +260,12 @@ export default function SmartDocumentCapture({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const analyzerTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const goodFramesRef = useRef(0);
+  const prevLumaRef = useRef<Uint8Array | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [requestingCam, setRequestingCam] = useState(false);
+  const [verifyingOcr, setVerifyingOcr] = useState(false);
+  const [steadyCount, setSteadyCount] = useState(0);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
     "environment"
   );
@@ -142,6 +285,8 @@ export default function SmartDocumentCapture({
       streamRef.current = null;
     }
     goodFramesRef.current = 0;
+    prevLumaRef.current = null;
+    setSteadyCount(0);
     setCameraActive(false);
     setIsFrameValid(false);
   }, []);
@@ -152,6 +297,14 @@ export default function SmartDocumentCapture({
 
   const validateAndAcceptDataUrl = useCallback(
     async (dataUrl: string) => {
+      if (mode === "id" && !expectedIdType) {
+        const msg =
+          "Please select the Parent/Guardian's Valid Government ID Type first before capturing or uploading.";
+        setValidationError(msg);
+        toast({ type: "warning", title: "Select ID Type First", message: msg });
+        return;
+      }
+
       const img = new Image();
       img.onload = async () => {
         if (img.width < 320 || img.height < 220) {
@@ -195,40 +348,83 @@ export default function SmartDocumentCapture({
         const outCtx = outCanvas.getContext("2d");
         if (!outCtx) return;
         outCtx.drawImage(img, 0, 0, outCanvas.width, outCanvas.height);
-
         const finalUrl = outCanvas.toDataURL("image/jpeg", 0.9);
+
+        // Strict OCR Document & ID Type Authenticity Check
+        setVerifyingOcr(true);
+        setValidationError(null);
+        try {
+          const { recognize } = await import("tesseract.js");
+          const result = await recognize(finalUrl, "eng");
+          const ocrText = result?.data?.text || "";
+          const check = verifyOcrText(ocrText, mode, side, expectedIdType);
+          if (!check.valid) {
+            setValidationError(check.reason || "Document verification failed.");
+            toast({
+              type: "error",
+              title: "Document Verification Failed",
+              message: check.reason || "Could not verify document.",
+            });
+            return;
+          }
+        } catch {
+          const msg =
+            "Could not verify document text. Please retake in better lighting and ensure all text is readable.";
+          setValidationError(msg);
+          toast({ type: "warning", title: "OCR Check Failed", message: msg });
+          return;
+        } finally {
+          setVerifyingOcr(false);
+        }
+
         setValidationError(null);
         onChange(finalUrl);
         toast({
           type: "success",
           title: `${label} Verified & Captured!`,
-          message: "Document passed clarity and validity checks.",
+          message:
+            mode === "id" && expectedIdType
+              ? `Verified as ${expectedIdType} (${side.toUpperCase()}).`
+              : "Document passed clarity and OCR authenticity checks.",
         });
       };
       img.src = dataUrl;
     },
-    [label, onChange, toast]
+    [expectedIdType, label, mode, onChange, side, toast]
   );
 
   const captureFromVideo = useCallback(() => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
 
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    // Crop cleanly around the guide box region with slight padding
+    const cropW = vw * 0.84;
+    const cropH =
+      mode === "id"
+        ? Math.min(vh * 0.88, cropW / 1.52)
+        : Math.min(vh * 0.9, cropW * 1.32);
+    const sx = Math.max(0, (vw - cropW) / 2);
+    const sy = Math.max(0, (vh - cropH) / 2);
+
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = Math.round(cropW);
+    canvas.height = Math.round(cropH);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
     stopCamera();
     validateAndAcceptDataUrl(dataUrl);
-  }, [stopCamera, validateAndAcceptDataUrl]);
+  }, [mode, stopCamera, validateAndAcceptDataUrl]);
 
   const startAutoAnalyzer = useCallback(() => {
     if (analyzerTimerRef.current) clearInterval(analyzerTimerRef.current);
     goodFramesRef.current = 0;
+    prevLumaRef.current = null;
+    setSteadyCount(0);
 
     analyzerTimerRef.current = setInterval(() => {
       const video = videoRef.current;
@@ -253,24 +449,60 @@ export default function SmartDocumentCapture({
 
       ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, sampleW, sampleH);
       const q = analyzeImageData(ctx, sampleW, sampleH);
-      setLiveHint(q.hint);
-      setIsFrameValid(q.ok);
 
-      if (q.ok) {
-        goodFramesRef.current += 1;
-        // Auto-capture after 2 consecutive valid frames (~700ms steady hold)
-        if (goodFramesRef.current >= 2) {
-          captureFromVideo();
+      // Check frame-to-frame steadiness so it doesn't fast-capture while moving
+      let isSteady = true;
+      if (prevLumaRef.current && prevLumaRef.current.length === q.lumaBuffer.length) {
+        let diffSum = 0;
+        for (let i = 0; i < q.lumaBuffer.length; i++) {
+          diffSum += Math.abs(q.lumaBuffer[i] - prevLumaRef.current[i]);
         }
-      } else {
-        goodFramesRef.current = 0;
+        const avgDiff = diffSum / q.lumaBuffer.length;
+        if (avgDiff > 8.5) {
+          isSteady = false;
+        }
       }
-    }, 350);
+      prevLumaRef.current = q.lumaBuffer;
+
+      if (!q.ok) {
+        goodFramesRef.current = 0;
+        setSteadyCount(0);
+        setIsFrameValid(false);
+        setLiveHint(q.hint);
+        return;
+      }
+
+      if (!isSteady) {
+        goodFramesRef.current = 0;
+        setSteadyCount(0);
+        setIsFrameValid(false);
+        setLiveHint("Gumagalaw ang camera — hawakan nang steady sa loob ng box.");
+        return;
+      }
+
+      goodFramesRef.current += 1;
+      setSteadyCount(goodFramesRef.current);
+      setIsFrameValid(true);
+      setLiveHint(
+        `Maayos! Hold steady (${goodFramesRef.current}/${REQUIRED_STEADY_FRAMES})...`
+      );
+
+      if (goodFramesRef.current >= REQUIRED_STEADY_FRAMES) {
+        captureFromVideo();
+      }
+    }, 380);
   }, [captureFromVideo, mode]);
 
   const handleAllowCamera = async (
     targetMode: "environment" | "user" = facingMode
   ) => {
+    if (mode === "id" && !expectedIdType) {
+      const msg =
+        "Please select the Parent/Guardian's Valid Government ID Type first.";
+      setValidationError(msg);
+      toast({ type: "warning", title: "Select ID Type First", message: msg });
+      return;
+    }
     setValidationError(null);
     stopCamera();
 
@@ -405,8 +637,22 @@ export default function SmartDocumentCapture({
                 }`}
               >
                 {isFrameValid && (
-                  <div className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white shadow">
-                    <CheckCircle2 className="h-4 w-4" /> Auto-Capturing!
+                  <div className="flex flex-col items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-bold text-white shadow">
+                    <div className="flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4" /> Hold Steady ({steadyCount}/
+                      {REQUIRED_STEADY_FRAMES})
+                    </div>
+                    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-emerald-900/50">
+                      <div
+                        className="h-full bg-white transition-all duration-200"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            (steadyCount / REQUIRED_STEADY_FRAMES) * 100
+                          )}%`,
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -451,6 +697,17 @@ export default function SmartDocumentCapture({
               <X className="h-4 w-4" />
             </button>
           </div>
+        </div>
+      )}
+
+      {/* OCR Verifying Indicator */}
+      {verifyingOcr && (
+        <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-bold text-blue-800">
+          <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
+          <span>
+            Verifying document authenticity &amp;{" "}
+            {mode === "id" && expectedIdType ? `${expectedIdType}` : "PSA"} text...
+          </span>
         </div>
       )}
 
