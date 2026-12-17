@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   ExternalLink,
   Eye,
@@ -17,10 +18,12 @@ import {
   Pencil,
   QrCode,
   Search,
+  ShieldCheck,
   Table2,
   Trash2,
   User,
   Users,
+  X,
 } from "lucide-react";
 import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
 import AdminEditModal from "./AdminEditModal";
@@ -55,6 +58,13 @@ export default function RegistrarDashboard({
     null
   );
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [deskPinModal, setDeskPinModal] = useState<{
+    studentName: string;
+    lrn: string;
+    url: string;
+    pin: string;
+    expiresInMinutes: number;
+  } | null>(null);
 
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("All");
@@ -85,11 +95,17 @@ export default function RegistrarDashboard({
         which === "parent" ? data.parentVerifyUrl : data.registrarVerifyUrl;
       const pin = which === "parent" ? data.parentPin : data.registrarPin;
       await navigator.clipboard.writeText(url);
+      setDeskPinModal({
+        studentName: `${record.last_name}, ${record.first_name}`,
+        lrn: record.lrn,
+        url,
+        pin,
+        expiresInMinutes: data.expiresInMinutes ?? 15,
+      });
       toast({
         type: "success",
         title: `Desk Verify Link Copied (PIN: ${pin})`,
-        message: `Valid for ${data.expiresInMinutes} mins. Give PIN ${pin} only when the parent is physically at school.`,
-        durationMs: 10000,
+        message: `Valid for ${data.expiresInMinutes} mins.`,
       });
     } catch {
       toast({
@@ -1170,6 +1186,76 @@ export default function RegistrarDashboard({
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
       />
+
+      {deskPinModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-indigo-700" />
+                <h3 className="text-base font-extrabold text-slate-900">
+                  School Desk Verification PIN
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeskPinModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close PIN dialog"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Learner:{" "}
+              <strong className="text-slate-900">
+                {deskPinModal.studentName}
+              </strong>{" "}
+              (LRN: <span className="font-mono">{deskPinModal.lrn}</span>)
+            </p>
+
+            <div className="my-4 rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 text-center">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                6-Digit Verification PIN (Valid {deskPinModal.expiresInMinutes}{" "}
+                mins)
+              </span>
+              <span className="mt-1 block font-mono text-3xl font-black tracking-[0.25em] text-indigo-950">
+                {deskPinModal.pin}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(deskPinModal.pin);
+                  toast({
+                    type: "success",
+                    title: "PIN Copied",
+                    message: `Copied ${deskPinModal.pin}`,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Copy className="h-3.5 w-3.5" /> Copy PIN
+              </button>
+              <a
+                href={deskPinModal.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-800"
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Open Verify Page
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
