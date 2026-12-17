@@ -25,10 +25,35 @@ const A4_HEIGHT = 16838;
 const MARGIN_TWIPS = 1134; // ~20mm
 
 const SCHOOL_NAME =
-  process.env.SCHOOL_NAME || "JUNIOR HIGH SCHOOL (GRADES 7–10)";
+  process.env.SCHOOL_NAME || "LAS PIÑAS CAA NATIONAL HIGH SCHOOL";
 const SCHOOL_CONTACT =
   process.env.SCHOOL_CONTACT ||
-  "Office of the School Registrar • Email: registrar@jhs-enrollment.edu.ph";
+  "Office of the School Registrar • Email: 320302@deped.gov.ph";
+
+function formatLongEnglishDate(dateStr: string): string {
+  if (!dateStr || !dateStr.trim()) return "To be determined";
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    const localDate = new Date(year, month, day);
+    return localDate.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+  const parsed = new Date(dateStr);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+  return dateStr;
+}
 
 function loadLogoBuffer(): Buffer | null {
   try {
@@ -239,8 +264,8 @@ export async function generateKasunduanDocx(
       ? missingDocs.join(" and ")
       : "Required Enrollment Document(s)";
 
-  const promisedDate = record.promised_submission_date || "To be determined";
-  const todayStr = new Date().toLocaleDateString("en-PH", {
+  const promisedDate = formatLongEnglishDate(record.promised_submission_date);
+  const todayStr = new Date().toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -269,25 +294,13 @@ export async function generateKasunduanDocx(
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 160, after: 80 },
+            spacing: { before: 160, after: 220 },
             children: [
               new TextRun({
-                text: "KASUNDUAN",
+                text: "PARENTAL UNDERTAKING AND AGREEMENT ON THE SUBMISSION OF PENDING ENROLLMENT REQUIREMENTS",
                 bold: true,
-                size: 32,
+                size: 28,
                 color: "1E3A8A",
-              }),
-            ],
-          }),
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            spacing: { after: 240 },
-            children: [
-              new TextRun({
-                text: "Undertaking on the Submission of Pending Enrollment Requirements",
-                bold: true,
-                size: 22,
-                color: "334155",
               }),
             ],
           }),
@@ -305,7 +318,7 @@ export async function generateKasunduanDocx(
             spacing: { after: 160 },
             children: [
               new TextRun({
-                text: "To the Office of the School Registrar,",
+                text: "To the Office of the School Registrar, Las Piñas CAA National High School,",
                 bold: true,
                 size: 22,
               }),
@@ -325,15 +338,20 @@ export async function generateKasunduanDocx(
                 size: 21,
               }),
               new TextRun({
-                text: `, parent/legal guardian of the learner detailed below, respectfully execute this Kasunduan in support of the temporary/conditional enrollment of my child for `,
+                text: `, parent/legal guardian of the learner detailed below, respectfully execute this formal Undertaking and Agreement in support of the temporary/conditional enrollment of my child at `,
                 size: 21,
               }),
               new TextRun({
-                text: `${record.grade_level} (${record.student_type}${
-                  record.origin_school_type
-                    ? ` - ${record.origin_school_type}`
-                    : ""
-                })`,
+                text: "Las Piñas CAA National High School",
+                bold: true,
+                size: 21,
+              }),
+              new TextRun({
+                text: ` for `,
+                size: 21,
+              }),
+              new TextRun({
+                text: `${record.grade_level} (${record.student_type})`,
                 bold: true,
                 size: 21,
               }),
@@ -348,6 +366,19 @@ export async function generateKasunduanDocx(
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
             rows: [
+              new TableRow({
+                children: [
+                  makeCell("SCHOOL", {
+                    bold: true,
+                    fill: "EFF6FF",
+                    widthPct: 35,
+                  }),
+                  makeCell("Las Piñas CAA National High School", {
+                    bold: true,
+                    widthPct: 65,
+                  }),
+                ],
+              }),
               new TableRow({
                 children: [
                   makeCell("LEARNER FULL NAME", {
@@ -366,17 +397,11 @@ export async function generateKasunduanDocx(
               }),
               new TableRow({
                 children: [
-                  makeCell("GRADE LEVEL & TYPE", {
+                  makeCell("GRADE LEVEL & ENROLLEE TYPE", {
                     bold: true,
                     fill: "EFF6FF",
                   }),
-                  makeCell(
-                    `${record.grade_level} • ${record.student_type}${
-                      record.origin_school_type
-                        ? ` (${record.origin_school_type})`
-                        : ""
-                    }`
-                  ),
+                  makeCell(`${record.grade_level} • ${record.student_type}`),
                 ],
               }),
               new TableRow({
@@ -435,7 +460,7 @@ export async function generateKasunduanDocx(
             spacing: { before: 220, after: 160 },
             children: [
               new TextRun({
-                text: `I hereby promise and commit to submit the above-mentioned pending requirement(s) (${missingListText}) to the School Registrar's Office on or before `,
+                text: `I hereby promise and commit to submit the above-mentioned pending requirement(s) (${missingListText}) to the Office of the School Registrar at Las Piñas CAA National High School on or before `,
                 size: 21,
               }),
               new TextRun({

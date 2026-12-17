@@ -11,10 +11,28 @@ export interface TicketEmailResult {
 }
 
 const SCHOOL_NAME =
-  process.env.SCHOOL_NAME || "Junior High School (Grades 7–10)";
+  process.env.SCHOOL_NAME || "Las Piñas CAA National High School";
 const SCHOOL_CONTACT =
   process.env.SCHOOL_CONTACT ||
-  "Office of the School Registrar • registrar@jhs-enrollment.edu.ph";
+  "Office of the School Registrar • Las Piñas CAA National High School • 320302@deped.gov.ph";
+
+function formatLongEnglishDate(dateStr: string): string {
+  if (!dateStr || !dateStr.trim()) return "To be scheduled";
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const localDate = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3])
+    );
+    return localDate.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+  return dateStr;
+}
 
 function buildTicketEmailContent(record: EnrollmentRecord) {
   const fullName = [
@@ -45,9 +63,9 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
       ? `
         <div style="margin-top:16px;padding:12px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;color:#92400e;">
           <strong>Pending Parent-Submitted Requirements:</strong> ${missingItems.join(", ")}<br/>
-          <strong>Promised Submission Date:</strong> ${
-            record.promised_submission_date || "To be scheduled"
-          }<br/>
+          <strong>Promised Submission Date:</strong> ${formatLongEnglishDate(
+            record.promised_submission_date
+          )}<br/>
           <span style="font-size:12px;">Attached is your <strong>Kasunduan (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date. (Note: SF10 is requested directly school-to-school.)</span>
         </div>
       `
@@ -103,7 +121,7 @@ export async function sendEnrollmentTicketEmail(
   const port = Number(process.env.SMTP_PORT || "587");
   const user = process.env.SMTP_USER;
   const pass = process.env.SMTP_PASS;
-  const from = process.env.SMTP_FROM || user || "registrar@jhs-enrollment.edu.ph";
+  const from = process.env.SMTP_FROM || user || "320302@deped.gov.ph";
 
   const hasMissingDocs = Boolean(
     record.missing_psa || record.missing_sf9 || record.missing_good_moral
