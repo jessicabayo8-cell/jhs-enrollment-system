@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -62,6 +63,8 @@ export default function RegistrarDashboard({
     studentName: string;
     lrn: string;
     url: string;
+    scanUrl: string;
+    qrDataUrl: string;
     pin: string;
     expiresInMinutes: number;
   } | null>(null);
@@ -94,17 +97,25 @@ export default function RegistrarDashboard({
       const url =
         which === "parent" ? data.parentVerifyUrl : data.registrarVerifyUrl;
       const pin = which === "parent" ? data.parentPin : data.registrarPin;
-      await navigator.clipboard.writeText(url);
+      const scanUrl = `${url}&pin=${encodeURIComponent(pin)}`;
+      const qrDataUrl = await QRCode.toDataURL(scanUrl, {
+        width: 320,
+        margin: 2,
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+      await navigator.clipboard.writeText(scanUrl);
       setDeskPinModal({
         studentName: `${record.last_name}, ${record.first_name}`,
         lrn: record.lrn,
         url,
+        scanUrl,
+        qrDataUrl,
         pin,
         expiresInMinutes: data.expiresInMinutes ?? 15,
       });
       toast({
         type: "success",
-        title: `Desk Verify Link Copied (PIN: ${pin})`,
+        title: `Verify QR & Link Ready (PIN: ${pin})`,
         message: `Valid for ${data.expiresInMinutes} mins.`,
       });
     } catch {
@@ -162,6 +173,27 @@ export default function RegistrarDashboard({
     }, 180);
     return () => clearTimeout(timer);
   }, [fetchDashboard, refreshTrigger]);
+
+  // Auto-refresh dashboard when tab regains focus or every 15s so /verify-docs updates appear automatically
+  useEffect(() => {
+    if (viewMode !== "records" || editingRecord) return;
+
+    const handleFocus = () => {
+      fetchDashboard();
+    };
+    window.addEventListener("focus", handleFocus);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchDashboard();
+      }
+    }, 15000);
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      clearInterval(interval);
+    };
+  }, [fetchDashboard, viewMode, editingRecord]);
 
   const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -1219,12 +1251,19 @@ export default function RegistrarDashboard({
               (LRN: <span className="font-mono">{deskPinModal.lrn}</span>)
             </p>
 
-            <div className="my-4 rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 text-center">
+            <div className="my-4 flex flex-col items-center rounded-xl border border-indigo-200 bg-indigo-50/80 p-4 text-center">
+              {deskPinModal.qrDataUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={deskPinModal.qrDataUrl}
+                  alt="Verification QR Code"
+                  className="mb-3 h-44 w-44 rounded-xl border border-indigo-200 bg-white p-1.5 shadow-sm"
+                />
+              )}
               <span className="block text-[11px] font-bold uppercase tracking-wider text-indigo-700">
-                6-Digit Verification PIN (Valid {deskPinModal.expiresInMinutes}{" "}
-                mins)
+                Scan QR to Auto-Fill PIN ({deskPinModal.expiresInMinutes} mins)
               </span>
-              <span className="mt-1 block font-mono text-3xl font-black tracking-[0.25em] text-indigo-950">
+              <span className="mt-1 block font-mono text-2xl font-black tracking-[0.25em] text-indigo-950">
                 {deskPinModal.pin}
               </span>
             </div>
@@ -1245,7 +1284,7 @@ export default function RegistrarDashboard({
                 <Copy className="h-3.5 w-3.5" /> Copy PIN
               </button>
               <a
-                href={deskPinModal.url}
+                href={deskPinModal.scanUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-800"

@@ -31,6 +31,7 @@ interface VerifyRecord {
 function VerifyDocsInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
+  const urlPin = searchParams.get("pin") ?? "";
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -42,7 +43,13 @@ function VerifyDocsInner() {
   const [submittedPsa, setSubmittedPsa] = useState(false);
   const [submittedSf9, setSubmittedSf9] = useState(false);
   const [submittedGoodMoral, setSubmittedGoodMoral] = useState(false);
-  const [deskPin, setDeskPin] = useState("");
+  const [deskPin, setDeskPin] = useState(() => urlPin.replace(/\D/g, "").slice(0, 6));
+
+  useEffect(() => {
+    if (urlPin) {
+      setDeskPin(urlPin.replace(/\D/g, "").slice(0, 6));
+    }
+  }, [urlPin]);
 
   useEffect(() => {
     if (!token) {
