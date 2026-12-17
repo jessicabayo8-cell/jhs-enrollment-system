@@ -14,7 +14,6 @@ import {
   User,
   Users,
 } from "lucide-react";
-import IdPhotoCapture from "./IdPhotoCapture";
 import SmartDocumentCapture from "./SmartDocumentCapture";
 import { useFeedback } from "./FeedbackProvider";
 import type {
@@ -700,13 +699,9 @@ export default function SocialEnrollmentForm({
           </section>
         </div>
 
-        {/* Right Column: Student ID Photo + Disclaimer + Submit */}
+        {/* Right Column: Disclaimer + Submit (Student ID Photo is taken by Admin/School) */}
         <div className="space-y-6 lg:col-span-4">
           <div className="sticky top-6 space-y-5 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-6">
-            <IdPhotoCapture
-              value={form.id_photo}
-              onChange={(photo) => updateField("id_photo", photo)}
-            />
 
             {/* Disclaimer & Privacy Checkbox */}
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">

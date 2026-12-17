@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Loader2, Save, X } from "lucide-react";
 import { useFeedback } from "./FeedbackProvider";
+import IdPhotoCapture from "./IdPhotoCapture";
 import type {
   EnrollmentRecord,
   EnrollmentStatus,
@@ -54,6 +55,7 @@ export default function AdminEditModal({
     missing_sf9: record?.missing_sf9 ?? false,
     missing_good_moral: record?.missing_good_moral ?? false,
     promised_submission_date: record?.promised_submission_date ?? "",
+    id_photo: record?.id_photo ?? "",
     section: record?.section ?? "To Be Assigned",
     room_number: record?.room_number ?? "To Be Assigned",
     status: (record?.status ?? "Pending") as EnrollmentStatus,
@@ -463,6 +465,13 @@ export default function AdminEditModal({
                 className={inputClass}
               />
             </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <IdPhotoCapture
+              value={form.id_photo}
+              onChange={(photo) => setForm({ ...form, id_photo: photo })}
+            />
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">

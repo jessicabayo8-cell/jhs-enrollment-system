@@ -3,6 +3,7 @@
 import React from "react";
 import {
   Calendar,
+  Camera,
   ExternalLink,
   Eye,
   FileText,
@@ -104,6 +105,17 @@ export default function StudentProfileModal({
                   <span className="mt-1 text-xs">No Photo</span>
                 </div>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(record);
+                }}
+                className="mt-2 flex w-36 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-blue-800"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                {photoSrc ? "Retake ID Photo" : "Take ID Photo"}
+              </button>
               {record.drive_photo_url &&
                 record.drive_photo_url.startsWith("http") && (
                   <a
