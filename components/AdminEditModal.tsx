@@ -47,7 +47,8 @@ export default function AdminEditModal({
       | OriginSchoolType
       | "",
     missing_psa: record?.missing_psa ?? false,
-    missing_sf10: record?.missing_sf10 ?? false,
+    missing_sf9: record?.missing_sf9 ?? false,
+    missing_good_moral: record?.missing_good_moral ?? false,
     promised_submission_date: record?.promised_submission_date ?? "",
     section: record?.section ?? "To Be Assigned",
     status: (record?.status ?? "Pending") as EnrollmentStatus,
@@ -412,13 +413,24 @@ export default function AdminEditModal({
               <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
                 <input
                   type="checkbox"
-                  checked={form.missing_sf10}
+                  checked={form.missing_sf9}
                   onChange={(e) =>
-                    setForm({ ...form, missing_sf10: e.target.checked })
+                    setForm({ ...form, missing_sf9: e.target.checked })
                   }
                   className="h-4 w-4 rounded text-amber-600"
                 />
-                Missing SF10
+                Missing SF9 (Report Card)
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800">
+                <input
+                  type="checkbox"
+                  checked={form.missing_good_moral}
+                  onChange={(e) =>
+                    setForm({ ...form, missing_good_moral: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded text-amber-600"
+                />
+                Missing Good Moral Cert.
               </label>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold uppercase text-amber-900">

@@ -52,7 +52,8 @@ const INITIAL_FORM: EnrollmentFormPayload = {
   student_type: "Incoming Grade 7",
   origin_school_type: "",
   missing_psa: false,
-  missing_sf10: false,
+  missing_sf9: false,
+  missing_good_moral: false,
   promised_submission_date: "",
   id_photo: "",
 };
@@ -216,7 +217,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
     }
 
     if (
-      (form.missing_psa || form.missing_sf10) &&
+      (form.missing_psa || form.missing_sf9 || form.missing_good_moral) &&
       !form.promised_submission_date
     ) {
       const msg =
@@ -252,7 +253,9 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
 
       setForm(INITIAL_FORM);
       const hasMissing = Boolean(
-        data.enrollment?.missing_psa || data.enrollment?.missing_sf10
+        data.enrollment?.missing_psa ||
+          data.enrollment?.missing_sf9 ||
+          data.enrollment?.missing_good_moral
       );
       toast({
         type: "success",
@@ -714,21 +717,22 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
               </div>
             </div>
 
-            {/* Missing Documents Section (Applicable to Grade 7 & Transferees) */}
+            {/* Missing Documents Section (Parent-Submitted Requirements) */}
             <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 p-4">
               <div className="mb-2 flex items-center gap-2">
                 <FileWarning className="h-4 w-4 text-amber-700" />
                 <h3 className="text-sm font-bold text-amber-900">
-                  Missing Requirements (Applicable to Grade 7 &amp; Transferees)
+                  Missing Parent-Submitted Requirements (Grade 7 &amp;
+                  Transferees)
                 </h3>
               </div>
               <p className="mb-3 text-xs text-amber-800">
-                If PSA Birth Certificate or SF10 is not yet available today,
-                check the missing item(s) and select your promised submission
-                date. A Kasunduan (.docx) will be generated automatically.
+                Check any requirement not yet available today and select your
+                promised submission date. A Kasunduan (.docx) will be generated
+                automatically. <em>(Note: SF10 is requested directly school-to-school.)</em>
               </p>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
                   <input
                     type="checkbox"
@@ -744,17 +748,31 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                 <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
                   <input
                     type="checkbox"
-                    checked={form.missing_sf10}
+                    checked={form.missing_sf9}
                     onChange={(e) =>
-                      updateField("missing_sf10", e.target.checked)
+                      updateField("missing_sf9", e.target.checked)
                     }
                     className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
                   />
-                  <span>Missing SF10 (Permanent Record)</span>
+                  <span>Missing SF9 (Report Card)</span>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={form.missing_good_moral}
+                    onChange={(e) =>
+                      updateField("missing_good_moral", e.target.checked)
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Missing Good Moral Cert.</span>
                 </label>
               </div>
 
-              {(form.missing_psa || form.missing_sf10) && (
+              {(form.missing_psa ||
+                form.missing_sf9 ||
+                form.missing_good_moral) && (
                 <div className="mt-3">
                   <label
                     className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-900"

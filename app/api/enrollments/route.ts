@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (
-      (body.missing_psa || body.missing_sf10) &&
+      (body.missing_psa || body.missing_sf9 || body.missing_good_moral) &&
       !body.promised_submission_date?.trim()
     ) {
       return NextResponse.json(
@@ -140,7 +140,8 @@ export async function POST(request: NextRequest) {
       student_type: body.student_type!,
       origin_school_type: body.origin_school_type ?? "",
       missing_psa: Boolean(body.missing_psa),
-      missing_sf10: Boolean(body.missing_sf10),
+      missing_sf9: Boolean(body.missing_sf9),
+      missing_good_moral: Boolean(body.missing_good_moral),
       promised_submission_date: String(body.promised_submission_date ?? ""),
       id_photo: String(body.id_photo ?? ""),
     };

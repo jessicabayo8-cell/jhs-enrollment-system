@@ -33,24 +33,27 @@ function buildTicketEmailContent(record: EnrollmentRecord) {
 
   const missingItems: string[] = [];
   if (record.missing_psa) missingItems.push("PSA Birth Certificate");
-  if (record.missing_sf10) {
-    missingItems.push("SF10 (Learner's Permanent Academic Record)");
+  if (record.missing_sf9) {
+    missingItems.push("SF9 / Report Card (Form 138)");
+  }
+  if (record.missing_good_moral) {
+    missingItems.push("Certificate of Good Moral Character");
   }
 
   const requirementsHtml =
     missingItems.length > 0
       ? `
         <div style="margin-top:16px;padding:12px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;color:#92400e;">
-          <strong>Pending Requirements:</strong> ${missingItems.join(", ")}<br/>
+          <strong>Pending Parent-Submitted Requirements:</strong> ${missingItems.join(", ")}<br/>
           <strong>Promised Submission Date:</strong> ${
             record.promised_submission_date || "To be scheduled"
           }<br/>
-          <span style="font-size:12px;">Attached is your <strong>Kasunduan (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date.</span>
+          <span style="font-size:12px;">Attached is your <strong>Kasunduan (.docx)</strong> form. Please print, sign, and submit it along with the pending document(s) on or before the commitment date. (Note: SF10 is requested directly school-to-school.)</span>
         </div>
       `
       : `
         <div style="margin-top:16px;padding:12px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;">
-          <strong>Requirements Status:</strong> Complete (No missing PSA or SF10 noted).
+          <strong>Requirements Status:</strong> Complete (PSA, SF9 / Report Card, and Good Moral submitted; SF10 is handled school-to-school).
         </div>
       `;
 
@@ -102,7 +105,9 @@ export async function sendEnrollmentTicketEmail(
   const pass = process.env.SMTP_PASS;
   const from = process.env.SMTP_FROM || user || "registrar@jhs-enrollment.edu.ph";
 
-  const hasMissingDocs = Boolean(record.missing_psa || record.missing_sf10);
+  const hasMissingDocs = Boolean(
+    record.missing_psa || record.missing_sf9 || record.missing_good_moral
+  );
   const { subject, html } = buildTicketEmailContent(record);
 
   let kasunduanBuffer: Buffer | null = null;

@@ -228,8 +228,11 @@ export async function generateKasunduanDocx(
 
   const missingDocs: string[] = [];
   if (record.missing_psa) missingDocs.push("PSA Birth Certificate");
-  if (record.missing_sf10) {
-    missingDocs.push("SF10 (Learner's Permanent Academic Record)");
+  if (record.missing_sf9) {
+    missingDocs.push("SF9 / Learner's Report Card (Form 138)");
+  }
+  if (record.missing_good_moral) {
+    missingDocs.push("Certificate of Good Moral Character");
   }
   const missingListText =
     missingDocs.length > 0

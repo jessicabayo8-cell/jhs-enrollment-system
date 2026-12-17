@@ -270,7 +270,9 @@ export default function EnrollmentTicketModal({
             </div>
 
             {/* Missing Documents Warning if applicable */}
-            {(record.missing_psa || record.missing_sf10) && (
+            {(record.missing_psa ||
+              record.missing_sf9 ||
+              record.missing_good_moral) && (
               <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -280,7 +282,8 @@ export default function EnrollmentTicketModal({
                   Missing:{" "}
                   {[
                     record.missing_psa ? "PSA Birth Certificate" : "",
-                    record.missing_sf10 ? "SF10 (Permanent Record)" : "",
+                    record.missing_sf9 ? "SF9 (Report Card)" : "",
+                    record.missing_good_moral ? "Good Moral Certificate" : "",
                   ]
                     .filter(Boolean)
                     .join(", ")}
@@ -306,7 +309,9 @@ export default function EnrollmentTicketModal({
 
           {/* Action Buttons */}
           <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 print:hidden">
-            {(record.missing_psa || record.missing_sf10) && (
+            {(record.missing_psa ||
+              record.missing_sf9 ||
+              record.missing_good_moral) && (
               <a
                 href={`/api/enrollments/${record.id}/kasunduan?ticket=${encodeURIComponent(
                   record.ticket_code

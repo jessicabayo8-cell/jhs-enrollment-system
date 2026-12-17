@@ -298,7 +298,10 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
                 ? row["ORIGIN SCHOOL"]
                 : "",
             missing_psa: row["MISSING PSA"] === "YES",
-            missing_sf10: row["MISSING SF10"] === "YES",
+            missing_sf9:
+              row["MISSING SF9 (REPORT CARD)"] === "YES" ||
+              row["MISSING SF10"] === "YES",
+            missing_good_moral: row["MISSING GOOD MORAL"] === "YES",
             promised_submission_date: row["PROMISED SUBMISSION DATE"] || "",
             id_photo: "",
           },
@@ -381,7 +384,7 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
         }
       }
 
-      if (record.missing_psa || record.missing_sf10) {
+      if (record.missing_psa || record.missing_sf9 || record.missing_good_moral) {
         const kBuf = await generateKasunduanDocx(record);
         filesPayload.push({
           kind: "doc",
@@ -522,7 +525,7 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
         }
       }
 
-      if (record.missing_psa || record.missing_sf10) {
+      if (record.missing_psa || record.missing_sf9 || record.missing_good_moral) {
         const kasunduanFolder = path.join(
           LOCAL_DRIVE_ROOT,
           subPath,
@@ -643,7 +646,7 @@ export async function syncEnrollmentDriveAndSheets(): Promise<DriveSyncSummary> 
       }
     }
 
-    if (record.missing_psa || record.missing_sf10) {
+    if (record.missing_psa || record.missing_sf9 || record.missing_good_moral) {
       const kFolderId = await getSubFolderId(subPath, "Kasunduan");
       const kBuffer = await generateKasunduanDocx(record);
       const kFilename = `Kasunduan_${record.lrn}_${sanitizeFilename(

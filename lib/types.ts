@@ -29,7 +29,8 @@ export interface EnrollmentRecord {
   student_type: StudentType;
   origin_school_type: OriginSchoolType | "";
   missing_psa: boolean;
-  missing_sf10: boolean;
+  missing_sf9: boolean;
+  missing_good_moral: boolean;
   promised_submission_date: string;
   id_photo: string;
   drive_photo_id: string;
@@ -94,7 +95,8 @@ export interface EnrollmentFormPayload {
   student_type: StudentType;
   origin_school_type: OriginSchoolType | "";
   missing_psa: boolean;
-  missing_sf10: boolean;
+  missing_sf9: boolean;
+  missing_good_moral: boolean;
   promised_submission_date: string;
   id_photo: string;
 }

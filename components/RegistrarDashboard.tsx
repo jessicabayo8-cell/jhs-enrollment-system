@@ -125,13 +125,19 @@ export default function RegistrarDashboard({
 
   const handleClearMissingDoc = async (
     record: EnrollmentRecord,
-    field: "missing_psa" | "missing_sf10"
+    field: "missing_psa" | "missing_sf9" | "missing_good_moral"
   ) => {
     const docLabel =
-      field === "missing_psa" ? "PSA Birth Certificate" : "SF10 Record";
+      field === "missing_psa"
+        ? "PSA Birth Certificate"
+        : field === "missing_sf9"
+        ? "SF9 (Report Card)"
+        : "Good Moral Certificate";
     const willBeComplete =
       (field === "missing_psa" ? false : record.missing_psa) === false &&
-      (field === "missing_sf10" ? false : record.missing_sf10) === false;
+      (field === "missing_sf9" ? false : record.missing_sf9) === false &&
+      (field === "missing_good_moral" ? false : record.missing_good_moral) ===
+        false;
 
     const ok = await confirm({
       title: `Mark ${docLabel} as Submitted?`,
@@ -167,11 +173,12 @@ export default function RegistrarDashboard({
   };
 
   const handlePromoteToEnrolled = async (record: EnrollmentRecord) => {
-    const hasMissing = record.missing_psa || record.missing_sf10;
+    const hasMissing =
+      record.missing_psa || record.missing_sf9 || record.missing_good_moral;
     const ok = await confirm({
       title: "Mark Student as ENROLLED?",
       message: hasMissing
-        ? `${record.last_name}, ${record.first_name} still has pending PSA/SF10. Confirming will mark all requirements as submitted and change status from Temporarily Enrolled to ENROLLED.`
+        ? `${record.last_name}, ${record.first_name} still has pending PSA / SF9 / Good Moral requirements. Confirming will mark all requirements as submitted and change status from Temporarily Enrolled to ENROLLED.`
         : `Confirm changing ${record.last_name}, ${record.first_name} from Temporarily Enrolled to ENROLLED.`,
       confirmLabel: "Promote to ENROLLED",
       tone: "primary",
@@ -183,7 +190,8 @@ export default function RegistrarDashboard({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         missing_psa: false,
-        missing_sf10: false,
+        missing_sf9: false,
+        missing_good_moral: false,
         status: "Enrolled",
       }),
     });
@@ -250,7 +258,8 @@ export default function RegistrarDashboard({
       "STUDENT TYPE",
       "ORIGIN SCHOOL",
       "MISSING PSA",
-      "MISSING SF10",
+      "MISSING SF9 (REPORT CARD)",
+      "MISSING GOOD MORAL",
       "PROMISED SUBMISSION DATE",
       "STATUS",
     ];
@@ -284,7 +293,8 @@ export default function RegistrarDashboard({
         r.student_type,
         r.origin_school_type,
         r.missing_psa ? "YES" : "NO",
-        r.missing_sf10 ? "YES" : "NO",
+        r.missing_sf9 ? "YES" : "NO",
+        r.missing_good_moral ? "YES" : "NO",
         r.promised_submission_date,
         r.status,
       ]
@@ -492,15 +502,18 @@ export default function RegistrarDashboard({
               )}
             </div>
           </div>
-          {records.filter((r) => r.missing_psa || r.missing_sf10).length ===
-          0 ? (
+          {records.filter(
+            (r) => r.missing_psa || r.missing_sf9 || r.missing_good_moral
+          ).length === 0 ? (
             <p className="text-xs text-slate-500">
-              All enrollees have complete PSA &amp; SF10 documents.
+              All enrollees have complete PSA, SF9 &amp; Good Moral documents.
             </p>
           ) : (
             <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
               {records
-                .filter((r) => r.missing_psa || r.missing_sf10)
+                .filter(
+                  (r) => r.missing_psa || r.missing_sf9 || r.missing_good_moral
+                )
                 .slice(0, 5)
                 .map((r) => (
                   <div
@@ -695,7 +708,7 @@ export default function RegistrarDashboard({
                     </span>
                   </div>
 
-                  {(r.missing_psa || r.missing_sf10) && (
+                  {(r.missing_psa || r.missing_sf9 || r.missing_good_moral) && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
                       {r.missing_psa && (
                         <button
@@ -707,14 +720,26 @@ export default function RegistrarDashboard({
                           <FileCheck2 className="h-3 w-3" /> Missing PSA
                         </button>
                       )}
-                      {r.missing_sf10 && (
+                      {r.missing_sf9 && (
                         <button
                           type="button"
-                          onClick={() => handleClearMissingDoc(r, "missing_sf10")}
+                          onClick={() => handleClearMissingDoc(r, "missing_sf9")}
                           className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
-                          title="Tap to mark SF10 as submitted"
+                          title="Tap to mark SF9 Report Card as submitted"
                         >
-                          <FileCheck2 className="h-3 w-3" /> Missing SF10
+                          <FileCheck2 className="h-3 w-3" /> Missing SF9
+                        </button>
+                      )}
+                      {r.missing_good_moral && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleClearMissingDoc(r, "missing_good_moral")
+                          }
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800"
+                          title="Tap to mark Good Moral as submitted"
+                        >
+                          <FileCheck2 className="h-3 w-3" /> Missing Good Moral
                         </button>
                       )}
                       <span className="text-[11px] text-slate-500">
@@ -760,7 +785,9 @@ export default function RegistrarDashboard({
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {(r.missing_psa || r.missing_sf10) && (
+                      {(r.missing_psa ||
+                        r.missing_sf9 ||
+                        r.missing_good_moral) && (
                         <a
                           href={`/api/enrollments/${r.id}/kasunduan`}
                           download
@@ -869,7 +896,9 @@ export default function RegistrarDashboard({
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        {!r.missing_psa && !r.missing_sf10 ? (
+                        {!r.missing_psa &&
+                        !r.missing_sf9 &&
+                        !r.missing_good_moral ? (
                           <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                             Complete
                           </span>
@@ -888,16 +917,31 @@ export default function RegistrarDashboard({
                                   PSA ✓?
                                 </button>
                               )}
-                              {r.missing_sf10 && (
+                              {r.missing_sf9 && (
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleClearMissingDoc(r, "missing_sf10")
+                                    handleClearMissingDoc(r, "missing_sf9")
                                   }
                                   className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
-                                  title="Click to mark SF10 submitted"
+                                  title="Click to mark SF9 Report Card submitted"
                                 >
-                                  SF10 ✓?
+                                  SF9 ✓?
+                                </button>
+                              )}
+                              {r.missing_good_moral && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleClearMissingDoc(
+                                      r,
+                                      "missing_good_moral"
+                                    )
+                                  }
+                                  className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                                  title="Click to mark Good Moral submitted"
+                                >
+                                  Good Moral ✓?
                                 </button>
                               )}
                             </div>
@@ -946,7 +990,9 @@ export default function RegistrarDashboard({
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {(r.missing_psa || r.missing_sf10) && (
+                          {(r.missing_psa ||
+                            r.missing_sf9 ||
+                            r.missing_good_moral) && (
                             <a
                               href={`/api/enrollments/${r.id}/kasunduan`}
                               download

@@ -87,6 +87,8 @@ function getDb(): DatabaseSync {
     ["assigned_tab", "TEXT NOT NULL DEFAULT ''"],
     ["section", "TEXT NOT NULL DEFAULT 'To Be Assigned'"],
     ["school_year", "TEXT NOT NULL DEFAULT 'SY 2026-2027'"],
+    ["missing_sf9", "INTEGER NOT NULL DEFAULT 0"],
+    ["missing_good_moral", "INTEGER NOT NULL DEFAULT 0"],
   ];
 
   for (const [colName, colDef] of migrations) {
@@ -131,7 +133,8 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     student_type: String(row.student_type) as StudentType,
     origin_school_type: String(row.origin_school_type ?? "") as OriginSchoolType | "",
     missing_psa: Boolean(row.missing_psa),
-    missing_sf10: Boolean(row.missing_sf10),
+    missing_sf9: Boolean(row.missing_sf9 || row.missing_sf10),
+    missing_good_moral: Boolean(row.missing_good_moral),
     promised_submission_date: String(row.promised_submission_date ?? ""),
     id_photo: String(row.id_photo ?? ""),
     drive_photo_id: String(row.drive_photo_id ?? ""),
@@ -159,7 +162,9 @@ export function createEnrollment(
 ): EnrollmentRecord {
   const db = getDb();
   const ticketCode = generateTicketCode();
-  const hasMissingDocs = Boolean(payload.missing_psa || payload.missing_sf10);
+  const hasMissingDocs = Boolean(
+    payload.missing_psa || payload.missing_sf9 || payload.missing_good_moral
+  );
   const initialStatus: EnrollmentStatus = hasMissingDocs
     ? "Temporarily Enrolled"
     : "Enrolled";
@@ -170,14 +175,14 @@ export function createEnrollment(
       birthdate, house_number, street, barangay, city_address,
       guardian_name, guardian_contact, guardian_email,
       grade_level, student_type, origin_school_type,
-      missing_psa, missing_sf10, promised_submission_date,
+      missing_psa, missing_sf9, missing_good_moral, promised_submission_date,
       id_photo, status, email_status
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?,
       ?, ?, ?,
-      ?, ?, ?,
+      ?, ?, ?, ?,
       ?, ?, ?
     )
   `);
@@ -202,7 +207,8 @@ export function createEnrollment(
     payload.student_type,
     payload.origin_school_type || "",
     payload.missing_psa ? 1 : 0,
-    payload.missing_sf10 ? 1 : 0,
+    payload.missing_sf9 ? 1 : 0,
+    payload.missing_good_moral ? 1 : 0,
     payload.promised_submission_date || "",
     payload.id_photo || "",
     initialStatus,
@@ -247,7 +253,7 @@ export function listEnrollments(filters?: {
     params.push(filters.status);
   }
   if (filters?.missingDocsOnly) {
-    clauses.push(`(missing_psa = 1 OR missing_sf10 = 1)`);
+    clauses.push(`(missing_psa = 1 OR missing_sf9 = 1 OR missing_good_moral = 1)`);
   }
 
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
@@ -287,16 +293,28 @@ export function updateEnrollment(
     updates.missing_psa !== undefined
       ? updates.missing_psa
       : existing.missing_psa;
-  const nextMissingSf10 =
-    updates.missing_sf10 !== undefined
-      ? updates.missing_sf10
-      : existing.missing_sf10;
+  const nextMissingSf9 =
+    updates.missing_sf9 !== undefined
+      ? updates.missing_sf9
+      : existing.missing_sf9;
+  const nextMissingGoodMoral =
+    updates.missing_good_moral !== undefined
+      ? updates.missing_good_moral
+      : existing.missing_good_moral;
 
   let resolvedStatus: EnrollmentStatus = updates.status ?? existing.status;
   if (updates.status === undefined) {
-    if (!nextMissingPsa && !nextMissingSf10 && existing.status === "Temporarily Enrolled") {
+    if (
+      !nextMissingPsa &&
+      !nextMissingSf9 &&
+      !nextMissingGoodMoral &&
+      existing.status === "Temporarily Enrolled"
+    ) {
       resolvedStatus = "Enrolled";
-    } else if ((nextMissingPsa || nextMissingSf10) && existing.status === "Enrolled") {
+    } else if (
+      (nextMissingPsa || nextMissingSf9 || nextMissingGoodMoral) &&
+      existing.status === "Enrolled"
+    ) {
       resolvedStatus = "Temporarily Enrolled";
     }
   }
@@ -354,7 +372,8 @@ export function updateEnrollment(
         ? updates.origin_school_type
         : existing.origin_school_type,
     missing_psa: nextMissingPsa,
-    missing_sf10: nextMissingSf10,
+    missing_sf9: nextMissingSf9,
+    missing_good_moral: nextMissingGoodMoral,
     promised_submission_date:
       updates.promised_submission_date !== undefined
         ? updates.promised_submission_date
@@ -380,7 +399,7 @@ export function updateEnrollment(
          birthdate = ?, house_number = ?, street = ?, barangay = ?, city_address = ?,
          guardian_name = ?, guardian_contact = ?, guardian_email = ?,
          grade_level = ?, student_type = ?, origin_school_type = ?,
-         missing_psa = ?, missing_sf10 = ?, promised_submission_date = ?, id_photo = ?,
+         missing_psa = ?, missing_sf9 = ?, missing_good_moral = ?, missing_sf10 = 0, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
          drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, school_year = ?,
          updated_at = datetime('now')
@@ -404,7 +423,8 @@ export function updateEnrollment(
     next.student_type,
     next.origin_school_type,
     next.missing_psa ? 1 : 0,
-    next.missing_sf10 ? 1 : 0,
+    next.missing_sf9 ? 1 : 0,
+    next.missing_good_moral ? 1 : 0,
     next.promised_submission_date,
     next.id_photo,
     next.status,
@@ -445,7 +465,7 @@ export function setAppSetting(key: string, value: string): void {
 
 export function getEnrollmentStats(): EnrollmentStats {
   const db = getDb();
-  const rows = db.prepare(`SELECT grade_level, student_type, missing_psa, missing_sf10, status FROM enrollments`).all();
+  const rows = db.prepare(`SELECT grade_level, student_type, missing_psa, missing_sf9, missing_good_moral, status FROM enrollments`).all();
 
   const stats: EnrollmentStats = {
     total: rows.length,
@@ -473,7 +493,11 @@ export function getEnrollmentStats(): EnrollmentStats {
     if (type === "Incoming Grade 7") stats.incomingGrade7++;
     if (type === "Transferee") stats.transferees++;
 
-    if (Boolean(row.missing_psa) || Boolean(row.missing_sf10)) {
+    if (
+      Boolean(row.missing_psa) ||
+      Boolean(row.missing_sf9) ||
+      Boolean(row.missing_good_moral)
+    ) {
       stats.withMissingDocs++;
     }
 
