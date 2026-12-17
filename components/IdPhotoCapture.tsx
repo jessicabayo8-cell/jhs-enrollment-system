@@ -61,6 +61,8 @@ export default function IdPhotoCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const syncedSessionsRef = useRef<Set<string>>(new Set());
+  const pollingInFlightRef = useRef(false);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [requestingCam, setRequestingCam] = useState(false);
@@ -109,21 +111,47 @@ export default function IdPhotoCapture({
     };
   }, [stopCamera]);
 
-  // Poll remote mobile photo capture session until synced
+  // Ensure <video> always receives streamRef after React mounts the element (prevents black screen)
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current || !videoRef.current) return;
+    const video = videoRef.current;
+    if (video.srcObject !== streamRef.current) {
+      video.srcObject = streamRef.current;
+    }
+    video.play().catch(() => {});
+  }, [cameraActive, facingMode]);
+
+  // Poll remote mobile photo capture session until synced (strictly once per session)
   useEffect(() => {
     if (!remoteQrOpen || !remoteSession?.sessionId) return;
+    const activeSessionId = remoteSession.sessionId;
+    let cancelled = false;
 
     const timer = setInterval(async () => {
+      if (
+        cancelled ||
+        pollingInFlightRef.current ||
+        syncedSessionsRef.current.has(activeSessionId)
+      ) {
+        return;
+      }
+      pollingInFlightRef.current = true;
       try {
         const res = await fetch(
-          `/api/photo-session/${encodeURIComponent(remoteSession.sessionId)}`
+          `/api/photo-session/${encodeURIComponent(activeSessionId)}`
         );
-        if (!res.ok) return;
+        if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
           hasPhoto?: boolean;
           id_photo?: string;
         };
-        if (data.hasPhoto && data.id_photo) {
+        if (
+          data.hasPhoto &&
+          data.id_photo &&
+          !syncedSessionsRef.current.has(activeSessionId)
+        ) {
+          syncedSessionsRef.current.add(activeSessionId);
+          clearInterval(timer);
           onChange(data.id_photo);
           setRemoteQrOpen(false);
           setRemoteSession(null);
@@ -131,15 +159,20 @@ export default function IdPhotoCapture({
             type: "success",
             title: "School ID Photo Synced!",
             message:
-              "Photo from mobile camera has been automatically attached to this form.",
+              "HD photo from mobile camera has been synced to this form.",
           });
         }
       } catch {
         // Ignore transient network errors while polling
+      } finally {
+        pollingInFlightRef.current = false;
       }
-    }, 2000);
+    }, 1800);
 
-    return () => clearInterval(timer);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [remoteQrOpen, remoteSession, onChange, toast]);
 
   const handleOpenRemoteQr = async () => {
@@ -268,6 +301,12 @@ export default function IdPhotoCapture({
       return;
     }
 
+    // Stop any active camera stream before acquiring a new one (prevents black screen on mobile)
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+
     setRequestingCam(true);
     try {
       const stream = await requestCameraWithFallback(mode);
@@ -279,13 +318,6 @@ export default function IdPhotoCapture({
       if (settings?.width && settings?.height) {
         setStreamResolution(`${settings.width}×${settings.height}`);
       }
-
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      });
 
       toast({
         type: "success",

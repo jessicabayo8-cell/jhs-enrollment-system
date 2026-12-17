@@ -19,6 +19,7 @@ export async function GET(
   }
 
   const infoToken = request.nextUrl.searchParams.get("info") || undefined;
+  const skipCloud = request.nextUrl.searchParams.get("fast") === "1";
   let studentInfo: {
     studentName?: string;
     lrn?: string;
@@ -56,7 +57,7 @@ export async function GET(
     }
   }
 
-  if (!idPhoto) {
+  if (!idPhoto && !skipCloud) {
     const appsScriptUrl = getAppsScriptUrl();
     if (appsScriptUrl) {
       try {

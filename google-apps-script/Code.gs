@@ -30,12 +30,20 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // Action 0b: Store temporary Photo Op session image (30-min cache) for cross-device sync
+    // Action 0b: Store temporary HD Photo Op session image (30-min chunked cache) for cross-device sync
     if (data.action === "save_photo_session") {
       var cache = CacheService.getScriptCache();
       var sid = String(data.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
-      if (sid && data.id_photo) {
-        cache.put("photo_" + sid, String(data.id_photo), 1800);
+      var rawPhoto = String(data.id_photo || "");
+      if (sid && rawPhoto) {
+        var chunkSize = 80000;
+        var chunks = Math.ceil(rawPhoto.length / chunkSize);
+        var entries = {};
+        entries["photo_" + sid + "_n"] = String(chunks);
+        for (var c = 0; c < chunks; c++) {
+          entries["photo_" + sid + "_" + c] = rawPhoto.substring(c * chunkSize, (c + 1) * chunkSize);
+        }
+        cache.putAll(entries, 1800);
       }
       return ContentService.createTextOutput(
         JSON.stringify({ ok: true })
@@ -261,7 +269,25 @@ function doGet(e) {
     if (e && e.parameter && e.parameter.action === "get_photo_session") {
       var cache = CacheService.getScriptCache();
       var sid = String(e.parameter.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
-      var photo = sid ? cache.get("photo_" + sid) || "" : "";
+      var photo = "";
+      if (sid) {
+        var nStr = cache.get("photo_" + sid + "_n");
+        if (nStr) {
+          var n = Number(nStr);
+          var keys = [];
+          for (var c = 0; c < n; c++) {
+            keys.push("photo_" + sid + "_" + c);
+          }
+          var map = cache.getAll(keys);
+          var parts = [];
+          for (var c2 = 0; c2 < n; c2++) {
+            parts.push(map["photo_" + sid + "_" + c2] || "");
+          }
+          photo = parts.join("");
+        } else {
+          photo = cache.get("photo_" + sid) || "";
+        }
+      }
       return ContentService.createTextOutput(
         JSON.stringify({ ok: true, id_photo: photo })
       ).setMimeType(ContentService.MimeType.JSON);

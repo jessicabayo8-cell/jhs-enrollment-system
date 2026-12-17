@@ -20,31 +20,6 @@ interface StudentInfo {
   sex?: string;
 }
 
-async function ensureCompactSchoolIdPhoto(dataUrl: string): Promise<string> {
-  // Keep crisp 4:5 School ID portrait while staying under ~85KB for reliable cloud cache sync
-  if (dataUrl.length <= 95_000) return dataUrl;
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const targetW = 520;
-      const targetH = 650;
-      const canvas = document.createElement("canvas");
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, targetW, targetH);
-      resolve(canvas.toDataURL("image/jpeg", 0.84));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
-
 function PhotoCaptureContent() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -70,7 +45,7 @@ function PhotoCaptureContent() {
     }
 
     fetch(
-      `/api/photo-session/${encodeURIComponent(sessionId)}?info=${encodeURIComponent(infoToken)}`
+      `/api/photo-session/${encodeURIComponent(sessionId)}?info=${encodeURIComponent(infoToken)}&fast=1`
     )
       .then(async (res) => {
         const data = await res.json();
@@ -102,7 +77,6 @@ function PhotoCaptureContent() {
 
     setSyncing(true);
     try {
-      const compactPhoto = await ensureCompactSchoolIdPhoto(photo);
       const res = await fetch(
         `/api/photo-session/${encodeURIComponent(sessionId)}`,
         {
@@ -110,7 +84,7 @@ function PhotoCaptureContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             token: infoToken,
-            id_photo: compactPhoto,
+            id_photo: photo,
           }),
         }
       );
