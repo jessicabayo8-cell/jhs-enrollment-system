@@ -176,6 +176,75 @@ export function getLastSyncState(): DriveSyncSummary | null {
 }
 
 /**
+ * Deletes a student's ID photo, Kasunduan .docx, and Google Sheet row from Drive / Local Mirror.
+ */
+export async function deleteStudentFromDrive(
+  record: EnrollmentRecord
+): Promise<void> {
+  // 1. Clean up local drive mirror files if present
+  try {
+    const subPath = getTargetSubfolderName(record);
+    const localPhoto = path.join(
+      LOCAL_DRIVE_ROOT,
+      subPath,
+      "ID Photos",
+      `${record.lrn}_${sanitizeFilename(record.last_name)}_${sanitizeFilename(
+        record.first_name
+      )}.jpg`
+    );
+    if (fs.existsSync(localPhoto)) fs.unlinkSync(localPhoto);
+
+    const localKasunduan = path.join(
+      LOCAL_DRIVE_ROOT,
+      subPath,
+      "Kasunduan",
+      `Kasunduan_${record.lrn}_${sanitizeFilename(record.last_name)}.docx`
+    );
+    if (fs.existsSync(localKasunduan)) fs.unlinkSync(localKasunduan);
+  } catch {
+    // ignore local cleanup errors
+  }
+
+  // 2. Clean up in Google Drive & Google Sheets via Apps Script
+  const appsScriptUrl = getAppsScriptUrl();
+  if (appsScriptUrl) {
+    try {
+      await fetch(appsScriptUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_student",
+          schoolYear: SCHOOL_YEAR,
+          lrn: record.lrn,
+        }),
+        redirect: "follow",
+      });
+    } catch (err) {
+      console.error("Apps Script delete_student error:", err);
+    }
+    return;
+  }
+
+  // 3. Clean up via Google Drive Service Account if configured
+  if (hasGoogleCredentials() && record.drive_photo_id.startsWith("gdrive:")) {
+    try {
+      const auth = getGoogleAuth();
+      const drive = google.drive({ version: "v3", auth });
+      const fileId = record.drive_photo_id.replace("gdrive:", "");
+      if (fileId) {
+        await drive.files.update({
+          fileId,
+          requestBody: { trashed: true },
+          supportsAllDrives: true,
+        });
+      }
+    } catch (err) {
+      console.error("Service account delete photo error:", err);
+    }
+  }
+}
+
+/**
  * Restores enrollment records from the Google Sheet in Google Drive when local SQLite is empty
  * (e.g. after a Vercel serverless cold start).
  */

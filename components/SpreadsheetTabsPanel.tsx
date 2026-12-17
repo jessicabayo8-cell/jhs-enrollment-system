@@ -42,6 +42,8 @@ export default function SpreadsheetTabsPanel({
   const [copiedCode, setCopiedCode] = useState(false);
   const [sectionInput, setSectionInput] = useState("");
   const [assigningSection, setAssigningSection] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [testingEmail, setTestingEmail] = useState(false);
 
   const loadTabs = useCallback(async () => {
     setLoading(true);
@@ -139,15 +141,50 @@ export default function SpreadsheetTabsPanel({
   };
 
   const handleCopyScript = async () => {
-    const code = `function doPost(e){try{var d=JSON.parse(e.postData.contents);if(d.action==="send_email"){var mo={to:d.to,subject:d.subject,htmlBody:d.htmlBody};if(d.attachmentBase64&&d.attachmentFilename){mo.attachments=[Utilities.newBlob(Utilities.base64Decode(d.attachmentBase64),"application/vnd.openxmlformats-officedocument.wordprocessingml.document",d.attachmentFilename)]}MailApp.sendEmail(mo);return ContentService.createTextOutput(JSON.stringify({ok:true,sentTo:d.to})).setMimeType(ContentService.MimeType.JSON)}var sy=d.schoolYear||"SY 2026-2027",rn=sy+" JHS Enrollment",rf=getOrCreateFolder(DriveApp.getRootFolder(),rn),pu=0,du=0,pl={};(d.files||[]).forEach(function(f){var tf=rf;(f.folderPath||"").split("/").forEach(function(p){if(p)tf=getOrCreateFolder(tf,p)});var b=Utilities.newBlob(Utilities.base64Decode(f.base64),f.mimeType,f.filename),df=upsertFile(tf,f.filename,b);if(f.kind==="photo"){pu++;pl[f.recordId]=df.getUrl()}else{du++}});var ss=getOrCreateSpreadsheet(rf,sy+" JHS Master Enrollment");(d.tabs||[]).forEach(function(t){var s=ss.getSheetByName(t.tabName)||ss.insertSheet(t.tabName);s.clearContents();if(t.rows&&t.rows.length>0)s.getRange(1,1,t.rows.length,t.rows[0].length).setValues(t.rows)});var ds=ss.getSheetByName("Sheet1");if(ds&&ss.getSheets().length>1&&ds.getLastRow()===0)ss.deleteSheet(ds);return ContentService.createTextOutput(JSON.stringify({ok:true,rootFolderId:rf.getId(),rootFolderUrl:rf.getUrl(),spreadsheetId:ss.getId(),spreadsheetUrl:ss.getUrl(),photosUploaded:pu,docsUploaded:du,photoLinks:pl})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function doGet(e){try{var sy=(e&&e.parameter&&e.parameter.schoolYear)||"SY 2026-2027",rn=sy+" JHS Enrollment",ri=DriveApp.getRootFolder().getFoldersByName(rn);if(!ri.hasNext())return ContentService.createTextOutput(JSON.stringify({ok:true,records:[]})).setMimeType(ContentService.MimeType.JSON);var rf=ri.next(),si=rf.getFilesByName(sy+" JHS Master Enrollment");if(!si.hasNext())return ContentService.createTextOutput(JSON.stringify({ok:true,records:[]})).setMimeType(ContentService.MimeType.JSON);var ss=SpreadsheetApp.openById(si.next().getId()),sh=ss.getSheets(),seen={},rec=[];for(var s=0;s<sh.length;s++){var v=sh[s].getDataRange().getValues();if(v.length<2)continue;var h=v[0];for(var r=1;r<v.length;r++){var o={};for(var c=0;c<h.length;c++)o[String(h[c])]=v[r][c]!==undefined?String(v[r][c]):"";var lrn=o["LRN"]||"";if(lrn&&!seen[lrn]){seen[lrn]=true;rec.push(o)}}}return ContentService.createTextOutput(JSON.stringify({ok:true,records:rec})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function getOrCreateFolder(p,n){var i=p.getFoldersByName(n);return i.hasNext()?i.next():p.createFolder(n)}function upsertFile(f,n,b){var i=f.getFilesByName(n);while(i.hasNext())i.next().setTrashed(true);return f.createFile(b)}function getOrCreateSpreadsheet(f,n){var i=f.getFilesByName(n);if(i.hasNext())return SpreadsheetApp.openById(i.next().getId());var ss=SpreadsheetApp.create(n);DriveApp.getFileById(ss.getId()).moveTo(f);return ss}`;
+    const code = `function authorizeAllPermissions(){DriveApp.getRootFolder().getName();SpreadsheetApp.getActiveSpreadsheet();MailApp.getRemainingDailyQuota();Logger.log("All permissions authorized!")}function doPost(e){try{var d=JSON.parse(e.postData.contents);if(d.action==="send_email"){var mo={to:d.to,subject:d.subject,htmlBody:d.htmlBody};if(d.attachmentBase64&&d.attachmentFilename){mo.attachments=[Utilities.newBlob(Utilities.base64Decode(d.attachmentBase64),"application/vnd.openxmlformats-officedocument.wordprocessingml.document",d.attachmentFilename)]}MailApp.sendEmail(mo);return ContentService.createTextOutput(JSON.stringify({ok:true,sentTo:d.to})).setMimeType(ContentService.MimeType.JSON)}var sy=d.schoolYear||"SY 2026-2027",rn=sy+" JHS Enrollment";if(d.action==="delete_student"){var tl=String(d.lrn||"").trim(),ri=DriveApp.getRootFolder().getFoldersByName(rn);if(ri.hasNext()&&tl){var rfd=ri.next();trashMatchingFiles(rfd,tl);var si=rfd.getFilesByName(sy+" JHS Master Enrollment");if(si.hasNext()){var ssd=SpreadsheetApp.openById(si.next().getId()),as=ssd.getSheets();for(var s=0;s<as.length;s++){var sh=as[s],v=sh.getDataRange().getValues();if(v.length<2)continue;var lc=-1;for(var h=0;h<v[0].length;h++){if(String(v[0][h]).trim().toUpperCase()==="LRN"){lc=h;break}}if(lc>=0){for(var r=v.length-1;r>=1;r--){if(String(v[r][lc]).trim()===tl)sh.deleteRow(r+1)}}}}}return ContentService.createTextOutput(JSON.stringify({ok:true,deletedLrn:tl})).setMimeType(ContentService.MimeType.JSON)}var rf=getOrCreateFolder(DriveApp.getRootFolder(),rn),pu=0,du=0,pl={};(d.files||[]).forEach(function(f){var tf=rf;(f.folderPath||"").split("/").forEach(function(p){if(p)tf=getOrCreateFolder(tf,p)});var b=Utilities.newBlob(Utilities.base64Decode(f.base64),f.mimeType,f.filename),df=upsertFile(tf,f.filename,b);if(f.kind==="photo"){pu++;pl[f.recordId]=df.getUrl()}else{du++}});var ss=getOrCreateSpreadsheet(rf,sy+" JHS Master Enrollment"),tabs=d.tabs||[],at={};if(tabs.length===0){ss.getSheets().forEach(function(sh){sh.clearContents()})}else{tabs.forEach(function(t){at[t.tabName]=true;var s=ss.getSheetByName(t.tabName)||ss.insertSheet(t.tabName);s.clearContents();if(t.rows&&t.rows.length>0)s.getRange(1,1,t.rows.length,t.rows[0].length).setValues(t.rows)});var cs=ss.getSheets();for(var i=cs.length-1;i>=0;i--){if(!at[cs[i].getName()]&&ss.getSheets().length>1)ss.deleteSheet(cs[i])}}return ContentService.createTextOutput(JSON.stringify({ok:true,rootFolderId:rf.getId(),rootFolderUrl:rf.getUrl(),spreadsheetId:ss.getId(),spreadsheetUrl:ss.getUrl(),photosUploaded:pu,docsUploaded:du,photoLinks:pl})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function doGet(e){try{var sy=(e&&e.parameter&&e.parameter.schoolYear)||"SY 2026-2027",rn=sy+" JHS Enrollment",ri=DriveApp.getRootFolder().getFoldersByName(rn);if(!ri.hasNext())return ContentService.createTextOutput(JSON.stringify({ok:true,records:[]})).setMimeType(ContentService.MimeType.JSON);var rf=ri.next(),si=rf.getFilesByName(sy+" JHS Master Enrollment");if(!si.hasNext())return ContentService.createTextOutput(JSON.stringify({ok:true,records:[]})).setMimeType(ContentService.MimeType.JSON);var ss=SpreadsheetApp.openById(si.next().getId()),sh=ss.getSheets(),seen={},rec=[];for(var s=0;s<sh.length;s++){var v=sh[s].getDataRange().getValues();if(v.length<2)continue;var h=v[0];for(var r=1;r<v.length;r++){var o={};for(var c=0;c<h.length;c++)o[String(h[c])]=v[r][c]!==undefined?String(v[r][c]):"";var lrn=o["LRN"]||"";if(lrn&&!seen[lrn]){seen[lrn]=true;rec.push(o)}}}return ContentService.createTextOutput(JSON.stringify({ok:true,records:rec})).setMimeType(ContentService.MimeType.JSON)}catch(err){return ContentService.createTextOutput(JSON.stringify({ok:false,error:String(err)})).setMimeType(ContentService.MimeType.JSON)}}function trashMatchingFiles(f,lrn){var fl=f.getFiles();while(fl.hasNext()){var x=fl.next(),n=x.getName();if(n.indexOf(lrn+"_")===0||n.indexOf("Kasunduan_"+lrn+"_")===0)x.setTrashed(true)}var sf=f.getFolders();while(sf.hasNext())trashMatchingFiles(sf.next(),lrn)}function getOrCreateFolder(p,n){var i=p.getFoldersByName(n);return i.hasNext()?i.next():p.createFolder(n)}function upsertFile(f,n,b){var i=f.getFilesByName(n);while(i.hasNext())i.next().setTrashed(true);return f.createFile(b)}function getOrCreateSpreadsheet(f,n){var i=f.getFilesByName(n);if(i.hasNext())return SpreadsheetApp.openById(i.next().getId());var ss=SpreadsheetApp.create(n);DriveApp.getFileById(ss.getId()).moveTo(f);return ss}`;
     await navigator.clipboard.writeText(code);
     setCopiedCode(true);
     toast({
       type: "info",
       title: "Script Code Copied",
-      message: "Paste it into script.google.com and click Deploy.",
+      message:
+        "Paste in script.google.com, Run authorizeAllPermissions, then Deploy.",
     });
     setTimeout(() => setCopiedCode(false), 2500);
+  };
+
+  const handleTestEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTestingEmail(true);
+    try {
+      const res = await fetch("/api/settings/drive/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: testEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Email Permission / Config Error",
+          message: data.error || "Test email failed.",
+        });
+        return;
+      }
+      toast({
+        type: "success",
+        title: "Test Email Sent!",
+        message: `Check ${data.sentTo} inbox. Automatic parent emails are working!`,
+      });
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to run email test.",
+      });
+    } finally {
+      setTestingEmail(false);
+    }
   };
 
   const activeTab = tabs.find((t) => t.tabName === selectedTabName) ?? tabs[0];
@@ -347,6 +384,16 @@ export default function SpreadsheetTabsPanel({
                 and paste it into the editor (replace everything), then Save.
               </li>
               <li>
+                <strong>Important for Email:</strong> In the top toolbar of{" "}
+                <code className="rounded bg-white px-1">script.google.com</code>
+                , select{" "}
+                <code className="rounded bg-white px-1">
+                  authorizeAllPermissions
+                </code>{" "}
+                and click <strong>Run → Review permissions → Allow</strong>.
+                (This grants Gmail <code className="rounded bg-white px-1">MailApp.sendEmail</code> permission!)
+              </li>
+              <li>
                 Click <strong>Deploy → New deployment → Web app</strong>, set{" "}
                 <strong>Who has access: Anyone</strong>, click{" "}
                 <strong>Deploy</strong>, and click <strong>Allow</strong>.
@@ -370,6 +417,27 @@ export default function SpreadsheetTabsPanel({
                 className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
               >
                 {savingUrl ? "Saving..." : "Save & Sync to Drive"}
+              </button>
+            </form>
+
+            <form
+              onSubmit={handleTestEmail}
+              className="mt-3 flex flex-col gap-2 border-t border-blue-200 pt-3 sm:flex-row"
+            >
+              <input
+                type="email"
+                required
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="Test email address (e.g. your-email@gmail.com)"
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={testingEmail}
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {testingEmail ? "Testing..." : "Send Test Email"}
               </button>
             </form>
           </div>

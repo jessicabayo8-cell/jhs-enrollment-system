@@ -1,18 +1,26 @@
 /**
  * Google Apps Script Bridge for JHS Enrollment System
- * 1. Open https://script.google.com -> New Project
- * 2. Paste this entire code and Save
- * 3. Click Deploy -> New deployment -> Web app
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 4. Click Deploy -> Authorize access -> Allow
- * 5. Copy the Web App URL and paste it in the Admin Dashboard!
+ *
+ * IMPORTANT FIRST-TIME / UPDATE SETUP:
+ * 1. Open https://script.google.com and paste this entire code, then Save (Ctrl+S).
+ * 2. In the top toolbar, select "authorizeAllPermissions" from the function dropdown
+ *    and click "Run" -> Review permissions -> Allow (this grants Drive, Sheets, AND Gmail).
+ * 3. Click Deploy -> New deployment -> Web app (Execute as: Me, Who has access: Anyone) -> Deploy.
+ * 4. Copy the Web App URL and paste it in the Admin Dashboard (or GOOGLE_APPS_SCRIPT_URL).
  */
+
+function authorizeAllPermissions() {
+  DriveApp.getRootFolder().getName();
+  SpreadsheetApp.getActiveSpreadsheet();
+  MailApp.getRemainingDailyQuota();
+  Logger.log("All permissions (Drive, Sheets, MailApp) authorized!");
+}
 
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
 
+    // Action 1: Send Email Ticket (+ optional Kasunduan .docx attachment)
     if (data.action === "send_email") {
       var mailOpts = {
         to: data.to,
@@ -37,13 +45,52 @@ function doPost(e) {
     var schoolYear = data.schoolYear || "SY 2026-2027";
     var rootName = schoolYear + " JHS Enrollment";
 
+    // Action 2: Delete a specific student's row(s) and Drive files (ID photo & Kasunduan)
+    if (data.action === "delete_student") {
+      var targetLrn = String(data.lrn || "").trim();
+      var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
+      if (rootIt.hasNext() && targetLrn) {
+        var rf = rootIt.next();
+        trashMatchingFilesRecursively(rf, targetLrn);
+
+        var ssName = schoolYear + " JHS Master Enrollment";
+        var ssIt = rf.getFilesByName(ssName);
+        if (ssIt.hasNext()) {
+          var ssDel = SpreadsheetApp.openById(ssIt.next().getId());
+          var allSheets = ssDel.getSheets();
+          for (var si = 0; si < allSheets.length; si++) {
+            var sh = allSheets[si];
+            var vals = sh.getDataRange().getValues();
+            if (vals.length < 2) continue;
+            var hdrs = vals[0];
+            var lrnCol = -1;
+            for (var hi = 0; hi < hdrs.length; hi++) {
+              if (String(hdrs[hi]).trim().toUpperCase() === "LRN") {
+                lrnCol = hi;
+                break;
+              }
+            }
+            if (lrnCol >= 0) {
+              for (var ri = vals.length - 1; ri >= 1; ri--) {
+                if (String(vals[ri][lrnCol]).trim() === targetLrn) {
+                  sh.deleteRow(ri + 1);
+                }
+              }
+            }
+          }
+        }
+      }
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, deletedLrn: targetLrn })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Action 3: Full Sync (Folders, Photos, .docx, and Master Sheet Tabs)
     var rootFolder = getOrCreateFolder(DriveApp.getRootFolder(), rootName);
-    var foldersCreated = [rootName];
     var photosUploaded = 0;
     var docsUploaded = 0;
     var photoLinks = {};
 
-    // 1. Upload ID Photos & Kasunduan .docx
     var files = data.files || [];
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
@@ -68,29 +115,39 @@ function doPost(e) {
       }
     }
 
-    // 2. Create or update Master Google Sheet
     var sheetName = schoolYear + " JHS Master Enrollment";
     var ss = getOrCreateSpreadsheet(rootFolder, sheetName);
     var tabs = data.tabs || [];
+    var activeTabNames = {};
 
-    for (var t = 0; t < tabs.length; t++) {
-      var tab = tabs[t];
-      var sheet = ss.getSheetByName(tab.tabName);
-      if (!sheet) {
-        sheet = ss.insertSheet(tab.tabName);
+    if (tabs.length === 0) {
+      var existingSheets = ss.getSheets();
+      for (var k = 0; k < existingSheets.length; k++) {
+        existingSheets[k].clearContents();
       }
-      sheet.clearContents();
-      if (tab.rows && tab.rows.length > 0) {
-        sheet
-          .getRange(1, 1, tab.rows.length, tab.rows[0].length)
-          .setValues(tab.rows);
+    } else {
+      for (var t = 0; t < tabs.length; t++) {
+        var tab = tabs[t];
+        activeTabNames[tab.tabName] = true;
+        var sheet = ss.getSheetByName(tab.tabName);
+        if (!sheet) {
+          sheet = ss.insertSheet(tab.tabName);
+        }
+        sheet.clearContents();
+        if (tab.rows && tab.rows.length > 0) {
+          sheet
+            .getRange(1, 1, tab.rows.length, tab.rows[0].length)
+            .setValues(tab.rows);
+        }
       }
-    }
 
-    // Remove default empty "Sheet1" if other tabs exist
-    var defaultSheet = ss.getSheetByName("Sheet1");
-    if (defaultSheet && ss.getSheets().length > 1 && defaultSheet.getLastRow() === 0) {
-      ss.deleteSheet(defaultSheet);
+      var currentSheets = ss.getSheets();
+      for (var cs = currentSheets.length - 1; cs >= 0; cs--) {
+        var sName = currentSheets[cs].getName();
+        if (!activeTabNames[sName] && ss.getSheets().length > 1) {
+          ss.deleteSheet(currentSheets[cs]);
+        }
+      }
     }
 
     return ContentService.createTextOutput(
@@ -160,6 +217,21 @@ function doGet(e) {
     return ContentService.createTextOutput(
       JSON.stringify({ ok: false, error: String(err) })
     ).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function trashMatchingFilesRecursively(folder, lrn) {
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    var file = files.next();
+    var name = file.getName();
+    if (name.indexOf(lrn + "_") === 0 || name.indexOf("Kasunduan_" + lrn + "_") === 0) {
+      file.setTrashed(true);
+    }
+  }
+  var subFolders = folder.getFolders();
+  while (subFolders.hasNext()) {
+    trashMatchingFilesRecursively(subFolders.next(), lrn);
   }
 }
 

@@ -5,7 +5,10 @@ import {
   getEnrollmentById,
   updateEnrollment,
 } from "@/lib/db";
-import { syncEnrollmentDriveAndSheets } from "@/lib/googleSync";
+import {
+  deleteStudentFromDrive,
+  syncEnrollmentDriveAndSheets,
+} from "@/lib/googleSync";
 import type { EnrollmentFormPayload, EnrollmentStatus } from "@/lib/types";
 
 export async function GET(
@@ -102,12 +105,18 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid enrollment ID." }, { status: 400 });
   }
 
+  const existing = getEnrollmentById(numericId);
+  if (!existing) {
+    return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
+  }
+
   const deleted = deleteEnrollment(numericId);
   if (!deleted) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
   try {
+    await deleteStudentFromDrive(existing);
     await syncEnrollmentDriveAndSheets();
   } catch (syncErr) {
     console.error("Auto-sync after DELETE failed:", syncErr);
