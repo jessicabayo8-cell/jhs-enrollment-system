@@ -127,8 +127,10 @@ export default function RegistrarDashboard({
     }
   };
 
-  const fetchDashboard = useCallback(async () => {
-    setLoading(true);
+  const fetchDashboard = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
@@ -169,23 +171,23 @@ export default function RegistrarDashboard({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchDashboard();
+      fetchDashboard(false);
     }, 180);
     return () => clearTimeout(timer);
   }, [fetchDashboard, refreshTrigger]);
 
-  // Auto-refresh dashboard when tab regains focus or every 15s so /verify-docs updates appear automatically
+  // Silent background refresh when returning to the tab (no loading spinner)
   useEffect(() => {
     if (viewMode !== "records" || editingRecord) return;
 
     const handleFocus = () => {
-      fetchDashboard();
+      fetchDashboard(true);
     };
     window.addEventListener("focus", handleFocus);
 
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
-        fetchDashboard();
+        fetchDashboard(true);
       }
     }, 15000);
 

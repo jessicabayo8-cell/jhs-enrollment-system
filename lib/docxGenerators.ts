@@ -648,7 +648,9 @@ export async function generateKasunduanDocx(
 }
 
 /**
- * Generates an A4-formatted 60-Student Male/Female Roster (.docx) for a batch tab.
+ * Generates an A4-formatted 60-Student Male/Female Roster (.docx) matching the
+ * school door-list format: LIST OF LEARNERS / SY / Section / Room / M = X F = Y T = Z
+ * with side-by-side No. | NAME (Male) and No. | NAME (Female) columns.
  */
 export async function generateBatchRosterDocx(
   tab: SpreadsheetTabGroup
@@ -662,61 +664,116 @@ export async function generateBatchRosterDocx(
 
   const maxRows = Math.max(males.length, females.length, 1);
 
-  const formatStudentLine = (idx: number, s?: EnrollmentRecord): string => {
+  const assignedSections = Array.from(
+    new Set(
+      tab.students
+        .map((s) => s.section)
+        .filter((s) => s && s !== "To Be Assigned")
+    )
+  );
+  const assignedRooms = Array.from(
+    new Set(
+      tab.students
+        .map((s) => s.room_number)
+        .filter((r) => r && r !== "To Be Assigned")
+    )
+  );
+
+  const sectionLabel =
+    assignedSections.length > 0
+      ? assignedSections.join(" / ")
+      : `${tab.tabName} (Section: To Be Assigned)`;
+  const roomLabel =
+    assignedRooms.length > 0
+      ? `Room ${assignedRooms.join(" / ")}`
+      : "Room: To Be Assigned";
+  const schoolYear =
+    tab.students[0]?.school_year || process.env.SCHOOL_YEAR || "SY 2026-2027";
+
+  const formatDoorName = (s?: EnrollmentRecord): string => {
     if (!s) return "";
-    const mi = s.middle_name ? ` ${s.middle_name.charAt(0)}.` : "";
-    const ext = s.extension ? ` ${s.extension}` : "";
-    const extra =
-      s.student_type === "Transferee"
-        ? ` (${s.grade_level}${
-            s.origin_school_type ? ` - ${s.origin_school_type}` : ""
-          })`
-        : "";
-    return `${idx + 1}. ${s.last_name}, ${s.first_name}${mi}${ext}${extra}`;
+    const firstPart = s.extension
+      ? `${s.first_name} ${s.extension}`
+      : s.first_name;
+    const middlePart = s.middle_name ? s.middle_name : "-";
+    return `${s.last_name},${firstPart}, ${middlePart}`;
   };
+
+  const makeRosterCell = (
+    text: string,
+    opts?: {
+      bold?: boolean;
+      widthPct?: number;
+      align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+      fill?: string;
+    }
+  ) =>
+    new TableCell({
+      width: opts?.widthPct
+        ? { size: opts.widthPct, type: WidthType.PERCENTAGE }
+        : undefined,
+      shading: opts?.fill
+        ? { fill: opts.fill, type: ShadingType.CLEAR, color: "auto" }
+        : undefined,
+      borders: {
+        top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+        bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+        left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+        right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+      },
+      margins: { top: 28, bottom: 28, left: 60, right: 60 },
+      children: [
+        new Paragraph({
+          alignment: opts?.align ?? AlignmentType.LEFT,
+          children: [
+            new TextRun({
+              text,
+              bold: opts?.bold ?? false,
+              size: 17,
+              color: "0F172A",
+            }),
+          ],
+        }),
+      ],
+    });
 
   const studentRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
       children: [
-        makeCell(`MALE (${males.length})`, {
+        makeRosterCell("No.", { bold: true, widthPct: 6 }),
+        makeRosterCell("NAME", {
           bold: true,
-          fill: "DBEAFE",
-          color: "1E3A8A",
+          widthPct: 44,
           align: AlignmentType.CENTER,
-          widthPct: 50,
         }),
-        makeCell(`FEMALE (${females.length})`, {
+        makeRosterCell("No.", { bold: true, widthPct: 6 }),
+        makeRosterCell("NAME", {
           bold: true,
-          fill: "FCE7F3",
-          color: "831843",
+          widthPct: 44,
           align: AlignmentType.CENTER,
-          widthPct: 50,
         }),
       ],
     }),
   ];
 
   for (let i = 0; i < maxRows; i++) {
-    const rowFill = i % 2 === 1 ? "F8FAFC" : undefined;
+    const m = males[i];
+    const f = females[i];
     studentRows.push(
       new TableRow({
         children: [
-          makeCell(formatStudentLine(i, males[i]), {
-            fill: rowFill,
-            widthPct: 50,
-          }),
-          makeCell(formatStudentLine(i, females[i]), {
-            fill: rowFill,
-            widthPct: 50,
-          }),
+          makeRosterCell(m ? String(i + 1) : "", { widthPct: 6 }),
+          makeRosterCell(formatDoorName(m), { widthPct: 44 }),
+          makeRosterCell(f ? String(i + 1) : "", { widthPct: 6 }),
+          makeRosterCell(formatDoorName(f), { widthPct: 44 }),
         ],
       })
     );
   }
 
   const summaryTable = new Table({
-    width: { size: 55, type: WidthType.PERCENTAGE },
+    width: { size: 50, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
         children: [
@@ -773,24 +830,26 @@ export async function generateBatchRosterDocx(
           page: {
             size: { width: A4_WIDTH, height: A4_HEIGHT },
             margin: {
-              top: MARGIN_TWIPS,
-              right: MARGIN_TWIPS,
-              bottom: MARGIN_TWIPS,
-              left: MARGIN_TWIPS,
+              top: 900,
+              right: 850,
+              bottom: 900,
+              left: 850,
             },
           },
         },
         headers: { default: buildSchoolHeader() },
         footers: {
-          default: buildSchoolFooter(`${tab.tabName} • Official Batch Roster`),
+          default: buildSchoolFooter(
+            `${sectionLabel} • ${roomLabel} • ${tab.tabName}`
+          ),
         },
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 140, after: 40 },
+            spacing: { before: 80, after: 20 },
             children: [
               new TextRun({
-                text: tab.tabName.toUpperCase(),
+                text: "LIST OF LEARNERS",
                 bold: true,
                 size: 28,
                 color: "0F172A",
@@ -799,26 +858,79 @@ export async function generateBatchRosterDocx(
           }),
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { after: 200 },
+            spacing: { after: 120 },
             children: [
               new TextRun({
-                text: `${tab.category} • Generated ${new Date().toLocaleDateString()}`,
-                size: 18,
-                color: "475569",
+                text: schoolYear,
+                bold: true,
+                size: 24,
+                color: "0F172A",
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 20 },
+            children: [
+              new TextRun({
+                text: sectionLabel,
+                bold: true,
+                size: 24,
+                color: "1E3A8A",
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 120 },
+            children: [
+              new TextRun({
+                text: roomLabel,
+                bold: true,
+                size: 20,
+                color: "334155",
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { after: 160 },
+            children: [
+              new TextRun({
+                text: `M = ${males.length}    F = ${females.length}    T = ${tab.totalCount}`,
+                bold: true,
+                size: 20,
+                color: "0F172A",
               }),
             ],
           }),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: {
+              top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+              bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+              left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+              right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
+              insideHorizontal: {
+                style: BorderStyle.NONE,
+                size: 0,
+                color: "FFFFFF",
+              },
+              insideVertical: {
+                style: BorderStyle.NONE,
+                size: 0,
+                color: "FFFFFF",
+              },
+            },
             rows: studentRows,
           }),
           new Paragraph({
-            spacing: { before: 240, after: 100 },
+            spacing: { before: 200, after: 80 },
             children: [
               new TextRun({
-                text: `Summary: MALE - ${males.length}  |  FEMALE - ${females.length}  |  TOTAL = ${tab.totalCount}`,
+                text: `MALE - ${males.length}   |   FEMALE - ${females.length}   |   TOTAL = ${tab.totalCount}`,
                 bold: true,
-                size: 20,
+                size: 18,
                 color: "1E3A8A",
               }),
             ],

@@ -201,11 +201,16 @@ export default function EnrollmentTicketModal({
 
                 <div className="sm:col-span-2">
                   <span className="block text-[11px] font-semibold uppercase text-slate-500">
-                    Section Assignment
+                    Section &amp; Room Assignment
                   </span>
                   <span className="font-semibold text-indigo-700">
                     {record.section && record.section !== "To Be Assigned"
-                      ? record.section
+                      ? `${record.section}${
+                          record.room_number &&
+                          record.room_number !== "To Be Assigned"
+                            ? ` • Room ${record.room_number}`
+                            : " • Room: To Be Assigned"
+                        }`
                       : "To Be Assigned (Pending finalization of master list)"}
                   </span>
                 </div>

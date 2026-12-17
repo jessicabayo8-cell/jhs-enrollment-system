@@ -86,6 +86,7 @@ function getDb(): DatabaseSync {
     ["drive_folder_id", "TEXT NOT NULL DEFAULT ''"],
     ["assigned_tab", "TEXT NOT NULL DEFAULT ''"],
     ["section", "TEXT NOT NULL DEFAULT 'To Be Assigned'"],
+    ["room_number", "TEXT NOT NULL DEFAULT 'To Be Assigned'"],
     ["school_year", "TEXT NOT NULL DEFAULT 'SY 2026-2027'"],
     ["missing_sf9", "INTEGER NOT NULL DEFAULT 0"],
     ["missing_good_moral", "INTEGER NOT NULL DEFAULT 0"],
@@ -142,6 +143,7 @@ function mapRow(row: Record<string, unknown>): EnrollmentRecord {
     drive_folder_id: String(row.drive_folder_id ?? ""),
     assigned_tab: String(row.assigned_tab ?? ""),
     section: String(row.section || "To Be Assigned"),
+    room_number: String(row.room_number || "To Be Assigned"),
     school_year: String(row.school_year ?? "SY 2026-2027"),
     status: normalizedStatus,
     email_status: String(row.email_status ?? "Queued"),
@@ -281,6 +283,7 @@ export function updateEnrollment(
       drive_folder_id: string;
       assigned_tab: string;
       section: string;
+      room_number: string;
       school_year: string;
     }
   >
@@ -390,6 +393,10 @@ export function updateEnrollment(
       updates.section !== undefined
         ? updates.section.trim() || "To Be Assigned"
         : existing.section,
+    room_number:
+      updates.room_number !== undefined
+        ? updates.room_number.trim() || "To Be Assigned"
+        : existing.room_number,
     school_year: updates.school_year ?? existing.school_year,
   };
 
@@ -401,7 +408,7 @@ export function updateEnrollment(
          grade_level = ?, student_type = ?, origin_school_type = ?,
          missing_psa = ?, missing_sf9 = ?, missing_good_moral = ?, missing_sf10 = 0, promised_submission_date = ?, id_photo = ?,
          status = ?, email_status = ?,
-         drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, school_year = ?,
+         drive_photo_id = ?, drive_photo_url = ?, drive_folder_id = ?, assigned_tab = ?, section = ?, room_number = ?, school_year = ?,
          updated_at = datetime('now')
      WHERE id = ?`
   ).run(
@@ -434,6 +441,7 @@ export function updateEnrollment(
     next.drive_folder_id,
     next.assigned_tab,
     next.section,
+    next.room_number,
     next.school_year,
     id
   );

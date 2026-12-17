@@ -41,6 +41,7 @@ export default function SpreadsheetTabsPanel({
   const [showEasySetup, setShowEasySetup] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [sectionInput, setSectionInput] = useState("");
+  const [roomInput, setRoomInput] = useState("");
   const [assigningSection, setAssigningSection] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [testingEmail, setTestingEmail] = useState(false);
@@ -200,6 +201,7 @@ export default function SpreadsheetTabsPanel({
         body: JSON.stringify({
           tabName: activeTab.tabName,
           sectionName: sectionInput.trim() || "To Be Assigned",
+          roomNumber: roomInput.trim() || "To Be Assigned",
         }),
       });
       const data = await res.json();
@@ -213,10 +215,11 @@ export default function SpreadsheetTabsPanel({
       }
       toast({
         type: "success",
-        title: "Section Assigned & Synced!",
-        message: `Assigned "${data.sectionName}" to ${data.updatedCount} student(s) in ${activeTab.tabName}.`,
+        title: "Section & Room Assigned!",
+        message: `Assigned "${data.sectionName}" (Room: ${data.roomNumber}) to ${data.updatedCount} student(s) in ${activeTab.tabName}.`,
       });
       setSectionInput("");
+      setRoomInput("");
       await loadTabs();
     } catch {
       toast({
@@ -524,14 +527,21 @@ export default function SpreadsheetTabsPanel({
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                   <form
                     onSubmit={handleAssignSection}
-                    className="flex items-center gap-1.5"
+                    className="flex flex-wrap items-center gap-1.5"
                   >
                     <input
                       type="text"
                       value={sectionInput}
                       onChange={(e) => setSectionInput(e.target.value)}
-                      placeholder="Assign Section (e.g. Mabini)"
+                      placeholder="Section (e.g. 7 - Appreciation)"
                       className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={roomInput}
+                      onChange={(e) => setRoomInput(e.target.value)}
+                      placeholder="Room # (e.g. L-206)"
+                      className="w-36 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -578,7 +588,7 @@ export default function SpreadsheetTabsPanel({
                       <th className="px-3 py-2.5">GUARDIAN&apos;S NAME</th>
                       <th className="px-3 py-2.5">CONTACT #</th>
                       <th className="px-3 py-2.5">GRADE / ORIGIN</th>
-                      <th className="px-3 py-2.5">SECTION</th>
+                      <th className="px-3 py-2.5">SECTION &amp; ROOM</th>
                       <th className="px-3 py-2.5">DRIVE PHOTO</th>
                     </tr>
                   </thead>
@@ -639,15 +649,20 @@ export default function SpreadsheetTabsPanel({
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              s.section && s.section !== "To Be Assigned"
-                                ? "bg-indigo-100 text-indigo-800"
-                                : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {s.section || "To Be Assigned"}
-                          </span>
+                          <div className="flex flex-col gap-0.5">
+                            <span
+                              className={`inline-block w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                s.section && s.section !== "To Be Assigned"
+                                  ? "bg-indigo-100 text-indigo-800"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {s.section || "To Be Assigned"}
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Room: {s.room_number || "To Be Assigned"}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-3 py-2">
                           {s.drive_photo_url ? (

@@ -31,6 +31,7 @@ export const EXACT_SPREADSHEET_HEADERS = [
   "DRIVE PHOTO LINK",
   "ASSIGNED TAB",
   "SECTION",
+  "ROOM NUMBER",
 ] as const;
 
 export function compareStudentsAlphabetically(
@@ -216,5 +217,6 @@ export function enrollmentToSpreadsheetRow(
     record.drive_photo_url || (record.id_photo ? "Captured (Local)" : ""),
     assignedTab,
     record.section || "To Be Assigned",
+    record.room_number || "To Be Assigned",
   ];
 }

@@ -317,6 +317,7 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
           drive_photo_url: row["DRIVE PHOTO LINK"] || "",
           assigned_tab: row["ASSIGNED TAB"] || "",
           section: row["SECTION"] || "To Be Assigned",
+          room_number: row["ROOM NUMBER"] || "To Be Assigned",
         });
         restored++;
       } catch {

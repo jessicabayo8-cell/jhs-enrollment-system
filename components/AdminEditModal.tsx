@@ -51,6 +51,7 @@ export default function AdminEditModal({
     missing_good_moral: record?.missing_good_moral ?? false,
     promised_submission_date: record?.promised_submission_date ?? "",
     section: record?.section ?? "To Be Assigned",
+    room_number: record?.room_number ?? "To Be Assigned",
     status: (record?.status ?? "Pending") as EnrollmentStatus,
   }));
 
@@ -383,18 +384,34 @@ export default function AdminEditModal({
             </div>
           </div>
 
-          <div>
-            <label className={labelClass}>
-              SECTION (Leave &quot;To Be Assigned&quot; until master list is
-              complete)
-            </label>
-            <input
-              type="text"
-              value={form.section}
-              onChange={(e) => setForm({ ...form, section: e.target.value })}
-              placeholder="To Be Assigned"
-              className={inputClass}
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelClass}>
+                SECTION (Leave &quot;To Be Assigned&quot; until master list is
+                complete)
+              </label>
+              <input
+                type="text"
+                value={form.section}
+                onChange={(e) => setForm({ ...form, section: e.target.value })}
+                placeholder="To Be Assigned"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>
+                ROOM NUMBER (Leave &quot;To Be Assigned&quot; until assigned)
+              </label>
+              <input
+                type="text"
+                value={form.room_number}
+                onChange={(e) =>
+                  setForm({ ...form, room_number: e.target.value })
+                }
+                placeholder="To Be Assigned"
+                className={inputClass}
+              />
+            </div>
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">

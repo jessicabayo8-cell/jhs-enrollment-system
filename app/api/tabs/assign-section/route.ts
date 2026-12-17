@@ -14,10 +14,12 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as {
       tabName?: string;
       sectionName?: string;
+      roomNumber?: string;
     };
 
     const tabName = String(body.tabName ?? "").trim();
     const sectionName = String(body.sectionName ?? "").trim() || "To Be Assigned";
+    const roomNumber = String(body.roomNumber ?? "").trim() || "To Be Assigned";
 
     if (!tabName) {
       return NextResponse.json(
@@ -36,7 +38,10 @@ export async function POST(request: NextRequest) {
     }
 
     for (const student of target.students) {
-      updateEnrollment(student.id, { section: sectionName });
+      updateEnrollment(student.id, {
+        section: sectionName,
+        room_number: roomNumber,
+      });
     }
 
     let syncSummary = null;
@@ -50,6 +55,7 @@ export async function POST(request: NextRequest) {
       success: true,
       updatedCount: target.students.length,
       sectionName,
+      roomNumber,
       syncSummary,
     });
   } catch {
