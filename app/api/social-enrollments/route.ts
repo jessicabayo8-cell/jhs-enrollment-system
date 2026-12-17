@@ -74,13 +74,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!body.psa_page1 || !String(body.psa_page1).startsWith("data:image/")) {
-      return NextResponse.json(
-        { error: "Please capture or upload Page 1 of the Student's PSA Birth Certificate." },
-        { status: 400 }
-      );
-    }
-
     if (!body.privacy_accepted) {
       return NextResponse.json(
         { error: "You must accept the Data Privacy & Authenticity Disclaimer before submitting." },
@@ -114,7 +107,7 @@ export async function POST(request: NextRequest) {
           ? body.pwd_sned
           : "None",
       general_average: String(body.general_average ?? ""),
-      missing_psa: false,
+      missing_psa: Boolean(body.missing_psa),
       missing_sf9: Boolean(body.missing_sf9),
       missing_good_moral: Boolean(body.missing_good_moral),
       promised_submission_date: String(body.promised_submission_date ?? ""),
@@ -123,7 +116,7 @@ export async function POST(request: NextRequest) {
       parent_id_type: body.parent_id_type,
       parent_id_front: String(body.parent_id_front),
       parent_id_back: String(body.parent_id_back),
-      psa_page1: String(body.psa_page1),
+      psa_page1: String(body.psa_page1 ?? ""),
       psa_page2: String(body.psa_page2 ?? ""),
       privacy_accepted: true,
     };

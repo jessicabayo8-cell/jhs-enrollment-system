@@ -26,7 +26,7 @@ interface SmartDocumentCaptureProps {
   onChange: (dataUrl: string) => void;
 }
 
-const REQUIRED_STEADY_FRAMES = 4;
+const REQUIRED_STEADY_FRAMES = 2;
 
 // Shared singleton Tesseract worker for fast repeated OCR verification
 let ocrWorkerPromise: Promise<import("tesseract.js").Worker> | null = null;
@@ -234,28 +234,28 @@ function analyzeImageData(
   const brightness = count > 0 ? sumLum / count : 0;
   const sharpness = edgeCount > 0 ? edgeSum / edgeCount : 0;
 
-  if (brightness < 40) {
+  if (brightness < 25) {
     return {
       ok: false,
-      hint: "Madilim ang kuha — buksan ang ilaw (lit light) o lumipat sa maliwanag.",
+      hint: "Sobrang dilim — buksan ang ilaw.",
       brightness,
       sharpness,
       lumaBuffer,
     };
   }
-  if (brightness > 245) {
+  if (brightness > 250) {
     return {
       ok: false,
-      hint: "Sobrang silaw/liwanag — iwasan ang glare ng ilaw.",
+      hint: "Sobrang silaw — iwasan ang glare.",
       brightness,
       sharpness,
       lumaBuffer,
     };
   }
-  if (sharpness < 4.2) {
+  if (sharpness < 2.2) {
     return {
       ok: false,
-      hint: "Malabo o hindi nakatapat — ilagay nang maayos sa loob ng box, clean surface, at i-steady.",
+      hint: "Ipasok ang ID sa loob ng box...",
       brightness,
       sharpness,
       lumaBuffer,
@@ -488,33 +488,11 @@ export default function SmartDocumentCapture({
       ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, sampleW, sampleH);
       const q = analyzeImageData(ctx, sampleW, sampleH);
 
-      // Check frame-to-frame steadiness with mobile micro-shake tolerance
-      let isSteady = true;
-      if (prevLumaRef.current && prevLumaRef.current.length === q.lumaBuffer.length) {
-        let diffSum = 0;
-        for (let i = 0; i < q.lumaBuffer.length; i++) {
-          diffSum += Math.abs(q.lumaBuffer[i] - prevLumaRef.current[i]);
-        }
-        const avgDiff = diffSum / q.lumaBuffer.length;
-        if (avgDiff > 14) {
-          isSteady = false;
-        }
-      }
-      prevLumaRef.current = q.lumaBuffer;
-
       if (!q.ok) {
-        goodFramesRef.current = Math.max(0, goodFramesRef.current - 1);
-        setSteadyCount(goodFramesRef.current);
+        goodFramesRef.current = 0;
+        setSteadyCount(0);
         setIsFrameValid(false);
         setLiveHint(q.hint);
-        return;
-      }
-
-      if (!isSteady) {
-        goodFramesRef.current = Math.max(0, goodFramesRef.current - 1);
-        setSteadyCount(goodFramesRef.current);
-        setIsFrameValid(false);
-        setLiveHint("Gumagalaw ang camera — hawakan nang steady sa loob ng box.");
         return;
       }
 
@@ -522,13 +500,13 @@ export default function SmartDocumentCapture({
       setSteadyCount(goodFramesRef.current);
       setIsFrameValid(true);
       setLiveHint(
-        `Maayos! Hold steady (${goodFramesRef.current}/${REQUIRED_STEADY_FRAMES})...`
+        `Detected! Capturing (${goodFramesRef.current}/${REQUIRED_STEADY_FRAMES})...`
       );
 
       if (goodFramesRef.current >= REQUIRED_STEADY_FRAMES) {
         captureFromVideo();
       }
-    }, 350);
+    }, 220);
   }, [captureFromVideo, mode]);
 
   const handleAllowCamera = async (

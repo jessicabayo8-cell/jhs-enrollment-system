@@ -55,7 +55,7 @@ const INITIAL_SOCIAL_FORM: EnrollmentFormPayload = {
   origin_school_name: "",
   pwd_sned: "None",
   general_average: "",
-  missing_psa: false,
+  missing_psa: true,
   missing_sf9: false,
   missing_good_moral: false,
   promised_submission_date: "",
@@ -131,22 +131,6 @@ export default function SocialEnrollmentForm({
         "Please capture or upload the BACK of the Parent/Guardian's Valid Government ID.";
       setError(msg);
       toast({ type: "warning", title: "Parent ID Back Required", message: msg });
-      return;
-    }
-
-    if (!form.psa_page1) {
-      const msg =
-        "Please capture or upload Page 1 of the Student's PSA Birth Certificate.";
-      setError(msg);
-      toast({ type: "warning", title: "PSA Page 1 Required", message: msg });
-      return;
-    }
-
-    if (hasPsaPage2 && !form.psa_page2) {
-      const msg =
-        "You indicated PSA has Page 2. Please capture or upload Page 2.";
-      setError(msg);
-      toast({ type: "warning", title: "PSA Page 2 Required", message: msg });
       return;
     }
 
@@ -660,40 +644,71 @@ export default function SocialEnrollmentForm({
             </div>
 
             <div className="mt-4 space-y-4">
-              <SmartDocumentCapture
-                label="Student's PSA Birth Certificate (Page 1)"
-                subtitle="Make sure the entire PSA Birth Certificate is clear and readable."
-                mode="psa"
-                required
-                value={form.psa_page1 ?? ""}
-                onChange={(v) => updateField("psa_page1", v)}
-              />
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <label className="flex cursor-pointer items-start gap-3 text-sm font-semibold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={!form.missing_psa}
+                    onChange={(e) => {
+                      const hasPsa = e.target.checked;
+                      updateField("missing_psa", !hasPsa);
+                      if (!hasPsa) {
+                        updateField("psa_page1", "");
+                        updateField("psa_page2", "");
+                        setHasPsaPage2(false);
+                      }
+                    }}
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded text-emerald-600"
+                  />
+                  <span>
+                    <strong className="text-emerald-900">
+                      My child has a PSA Birth Certificate
+                    </strong>
+                    <span className="mt-0.5 block text-xs font-normal text-slate-600">
+                      Tick this box if your child already has a PSA Birth
+                      Certificate (no need to upload if not ready right now; you
+                      will bring it on your scheduled school visit).
+                    </span>
+                  </span>
+                </label>
+              </div>
 
-              <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={hasPsaPage2}
-                  onChange={(e) => {
-                    setHasPsaPage2(e.target.checked);
-                    if (!e.target.checked) updateField("psa_page2", "");
-                  }}
-                  className="h-4 w-4 rounded text-blue-600"
-                />
-                <span>
-                  My child&apos;s PSA Birth Certificate has a{" "}
-                  <strong>Page 2</strong> (check to capture Page 2)
-                </span>
-              </label>
+              {!form.missing_psa && (
+                <>
+                  <SmartDocumentCapture
+                    label="Student's PSA Birth Certificate (Page 1 - Optional)"
+                    subtitle="Optional: Capture or upload Page 1 if available."
+                    mode="psa"
+                    value={form.psa_page1 ?? ""}
+                    onChange={(v) => updateField("psa_page1", v)}
+                  />
 
-              {hasPsaPage2 && (
-                <SmartDocumentCapture
-                  label="Student's PSA Birth Certificate (Page 2)"
-                  subtitle="Capture or upload Page 2 clearly."
-                  mode="psa"
-                  required
-                  value={form.psa_page2 ?? ""}
-                  onChange={(v) => updateField("psa_page2", v)}
-                />
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={hasPsaPage2}
+                      onChange={(e) => {
+                        setHasPsaPage2(e.target.checked);
+                        if (!e.target.checked) updateField("psa_page2", "");
+                      }}
+                      className="h-4 w-4 rounded text-blue-600"
+                    />
+                    <span>
+                      PSA Birth Certificate has a <strong>Page 2</strong>{" "}
+                      (optional)
+                    </span>
+                  </label>
+
+                  {hasPsaPage2 && (
+                    <SmartDocumentCapture
+                      label="Student's PSA Birth Certificate (Page 2 - Optional)"
+                      subtitle="Optional: Capture or upload Page 2 if available."
+                      mode="psa"
+                      value={form.psa_page2 ?? ""}
+                      onChange={(v) => updateField("psa_page2", v)}
+                    />
+                  )}
+                </>
               )}
             </div>
           </section>
