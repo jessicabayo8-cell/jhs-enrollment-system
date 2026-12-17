@@ -203,6 +203,16 @@ function EnrollmentAppShell() {
               setTicketEmailDetail(undefined);
               setTicketRecord(record);
             }}
+            onSessionExpired={() => {
+              setAdminUser(null);
+              setActiveTab("admin");
+              toast({
+                type: "warning",
+                title: "Session Signed Out",
+                message:
+                  "Admin password was changed or session expired. Please sign in again.",
+              });
+            }}
           />
         )}
       </main>

@@ -44,12 +44,14 @@ interface RegistrarDashboardProps {
   refreshTrigger: number;
   userRole?: string;
   onViewTicket: (record: EnrollmentRecord) => void;
+  onSessionExpired?: () => void;
 }
 
 export default function RegistrarDashboard({
   refreshTrigger,
   userRole = "admin",
   onViewTicket,
+  onSessionExpired,
 }: RegistrarDashboardProps) {
   const { toast, confirm } = useFeedback();
   const [records, setRecords] = useState<EnrollmentRecord[]>([]);
@@ -151,6 +153,11 @@ export default function RegistrarDashboard({
         fetch("/api/stats"),
         fetch("/api/tabs"),
       ]);
+
+      if (enrollRes.status === 401 || statsRes.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
 
       if (enrollRes.ok) {
         const d = await enrollRes.json();

@@ -2,9 +2,12 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { getAppSetting, setAppSetting } from "./db";
 
-export const ADMIN_COOKIE_NAME = "jhs_admin_session";
+const ADMIN_COOKIE_NAME = "jhs_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 const ADMIN_HASH_KEY = "admin_password_hash";
+const ADMIN_SESSION_VER_KEY = "admin_session_version";
+
+export { ADMIN_COOKIE_NAME };
 
 export type UserRole = "admin" | "developer";
 
@@ -54,9 +57,16 @@ function verifyPasswordHash(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, storedBuf);
 }
 
+export function getAdminSessionVersion(): string {
+  return getAppSetting(ADMIN_SESSION_VER_KEY) || "v1";
+}
+
 export function setAdminPasswordByDeveloper(newPassword: string): void {
   const hashed = hashPassword(newPassword);
   setAppSetting(ADMIN_HASH_KEY, hashed);
+  // Immediately invalidate all existing regular Admin sessions
+  const newVer = crypto.randomBytes(8).toString("hex");
+  setAppSetting(ADMIN_SESSION_VER_KEY, newVer);
 }
 
 export function authenticateUser(
@@ -113,8 +123,9 @@ export function createSessionToken(
   role: UserRole = "admin"
 ): string {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  const sv = role === "admin" ? getAdminSessionVersion() : undefined;
   const payload = Buffer.from(
-    JSON.stringify({ sub: username, role, exp }),
+    JSON.stringify({ sub: username, role, sv, exp }),
     "utf-8"
   ).toString("base64url");
 
@@ -146,10 +157,19 @@ export function verifySessionToken(
   try {
     const parsed = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf-8")
-    ) as { sub?: string; role?: string; exp?: number };
+    ) as { sub?: string; role?: string; sv?: string; exp?: number };
     if (!parsed.sub || !parsed.exp) return null;
     if (Math.floor(Date.now() / 1000) > parsed.exp) return null;
-    return { username: parsed.sub, role: parsed.role || "admin" };
+
+    const role = parsed.role || "admin";
+    if (role === "admin") {
+      const currentVer = getAdminSessionVersion();
+      if ((parsed.sv || "v1") !== currentVer) {
+        return null;
+      }
+    }
+
+    return { username: parsed.sub, role };
   } catch {
     return null;
   }
