@@ -121,8 +121,13 @@ function doPost(e) {
       );
       var driveFile = upsertFile(targetFolder, f.filename, blob);
       if (f.kind === "photo") {
+        try {
+          driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        } catch (shareErr) {
+          // Ignore if domain policy restricts link sharing
+        }
         photosUploaded++;
-        photoLinks[f.recordId] = driveFile.getUrl();
+        photoLinks[f.recordId] = "https://drive.google.com/thumbnail?id=" + driveFile.getId() + "&sz=w600";
       } else {
         docsUploaded++;
       }
@@ -147,10 +152,56 @@ function doPost(e) {
           sheet = ss.insertSheet(tab.tabName);
         }
         sheet.clearContents();
+        sheet.clearFormats();
         if (tab.rows && tab.rows.length > 0) {
-          sheet
-            .getRange(1, 1, tab.rows.length, tab.rows[0].length)
-            .setValues(tab.rows);
+          var numRows = tab.rows.length;
+          var numCols = tab.rows[0].length;
+          var fullRange = sheet.getRange(1, 1, numRows, numCols);
+          fullRange.setValues(tab.rows);
+          fullRange.setFontFamily("Arial");
+          fullRange.setFontSize(10);
+          fullRange.setVerticalAlignment("middle");
+          fullRange.setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+
+          // Professional Header Row
+          sheet.setFrozenRows(1);
+          var headerRange = sheet.getRange(1, 1, 1, numCols);
+          headerRange.setBackground("#1E3A8A");
+          headerRange.setFontColor("#FFFFFF");
+          headerRange.setFontWeight("bold");
+          headerRange.setHorizontalAlignment("center");
+          headerRange.setWrap(true);
+          sheet.setRowHeight(1, 32);
+
+          // Alternating zebra shading & status color-coding
+          if (numRows > 1) {
+            var statusColIdx = -1;
+            for (var hc = 0; hc < numCols; hc++) {
+              if (String(tab.rows[0][hc]).trim().toUpperCase() === "STATUS") {
+                statusColIdx = hc + 1;
+                break;
+              }
+            }
+            for (var rIdx = 2; rIdx <= numRows; rIdx++) {
+              var rowRange = sheet.getRange(rIdx, 1, 1, numCols);
+              rowRange.setBackground(rIdx % 2 === 0 ? "#FFFFFF" : "#F8FAFC");
+              if (statusColIdx > 0) {
+                var stVal = String(tab.rows[rIdx - 1][statusColIdx - 1] || "");
+                var stCell = sheet.getRange(rIdx, statusColIdx);
+                stCell.setFontWeight("bold");
+                stCell.setHorizontalAlignment("center");
+                if (stVal === "Enrolled") {
+                  stCell.setBackground("#DCFCE7");
+                  stCell.setFontColor("#166534");
+                } else if (stVal === "Temporarily Enrolled") {
+                  stCell.setBackground("#FEF3C7");
+                  stCell.setFontColor("#92400E");
+                }
+              }
+            }
+          }
+
+          sheet.autoResizeColumns(1, numCols);
         }
       }
 

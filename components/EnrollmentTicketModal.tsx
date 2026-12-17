@@ -305,6 +305,7 @@ export default function EnrollmentTicketModal({
                   <img
                     src={photoSrc}
                     alt={`${record.first_name} ID`}
+                    referrerPolicy="no-referrer"
                     className="h-32 w-32 rounded-xl border-2 border-slate-300 object-cover shadow-sm"
                   />
                 ) : (

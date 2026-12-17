@@ -1,4 +1,4 @@
-import { after, NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession, verifyQrToken } from "@/lib/auth";
 import {
   createEnrollment,
@@ -175,38 +175,41 @@ export async function POST(request: NextRequest) {
 
     const requestOrigin = new URL(request.url).origin;
 
-    // Run email delivery + Drive/Sheets sync in the background right after returning the ticket
-    after(async () => {
-      try {
-        const emailResult = await sendEnrollmentTicketEmail(
-          immediateRecord,
-          requestOrigin
-        );
-        updateEnrollment(immediateRecord.id, {
-          email_status: emailResult.statusLabel,
-        });
-      } catch (emailErr) {
-        console.error("Background ticket email error:", emailErr);
-      }
+    // Guarantee both Email Ticket delivery and Google Drive/Sheets sync complete reliably
+    // before returning so zero students are ever missed on serverless hosts like Vercel.
+    const [emailResult, syncResult] = await Promise.all([
+      sendEnrollmentTicketEmail(immediateRecord, requestOrigin).catch((err) => {
+        console.error("Ticket email error:", err);
+        return {
+          sent: false,
+          statusLabel: "Email Failed (Ticket Saved)",
+          detail: err instanceof Error ? err.message : "Email error",
+          hasKasunduanAttachment: Boolean(
+            immediateRecord.missing_psa ||
+              immediateRecord.missing_sf9 ||
+              immediateRecord.missing_good_moral
+          ),
+        };
+      }),
+      syncEnrollmentDriveAndSheets({
+        onlyRecordId: immediateRecord.id,
+        skipRosterDocx: true,
+      }).catch((err) => {
+        console.error("Drive/Sheets sync error:", err);
+        return null;
+      }),
+    ]);
 
-      try {
-        await syncEnrollmentDriveAndSheets({
-          onlyRecordId: immediateRecord.id,
-          skipRosterDocx: true,
-        });
-      } catch (syncErr) {
-        console.error("Background Drive/Sheets sync error:", syncErr);
-      }
-    });
+    const finalRecord =
+      updateEnrollment(immediateRecord.id, {
+        email_status: emailResult.statusLabel,
+      }) ?? immediateRecord;
 
     return NextResponse.json(
       {
-        enrollment: immediateRecord,
-        emailResult: {
-          sent: true,
-          statusLabel: "Sending email ticket...",
-          detail: `Ticket ${immediateRecord.ticket_code} generated! Sending confirmation email to ${immediateRecord.guardian_email} in the background.`,
-        },
+        enrollment: finalRecord,
+        emailResult,
+        syncSummary: syncResult,
       },
       { status: 201 }
     );

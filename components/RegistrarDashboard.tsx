@@ -32,6 +32,7 @@ import {
 import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
 import AdminEditModal from "./AdminEditModal";
 import StudentQrModal from "./StudentQrModal";
+import StudentProfileModal from "./StudentProfileModal";
 import { useFeedback } from "./FeedbackProvider";
 import { formatReadableDate, resolveStudentPhotoSrc } from "@/lib/photoUtils";
 import type {
@@ -63,6 +64,9 @@ export default function RegistrarDashboard({
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"records" | "tabs">("records");
   const [editingRecord, setEditingRecord] = useState<EnrollmentRecord | null>(
+    null
+  );
+  const [profileRecord, setProfileRecord] = useState<EnrollmentRecord | null>(
     null
   );
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -895,21 +899,27 @@ export default function RegistrarDashboard({
                           return (
                             <div key={r.id} className="space-y-3 p-4">
                               <div className="flex items-start justify-between gap-3">
-                                <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setProfileRecord(r)}
+                                  className="flex items-center gap-3 text-left group"
+                                  title="Tap to open student profile"
+                                >
                                   {thumbSrc ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img
                                       src={thumbSrc}
                                       alt={r.first_name}
-                                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                                      referrerPolicy="no-referrer"
+                                      className="h-12 w-12 rounded-lg border border-slate-200 object-cover transition group-hover:ring-2 group-hover:ring-blue-500"
                                     />
                                   ) : (
-                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600">
                                       <User className="h-5 w-5" />
                                     </div>
                                   )}
                                   <div>
-                                    <p className="text-sm font-bold text-slate-900">
+                                    <p className="text-sm font-bold text-slate-900 group-hover:text-blue-700 group-hover:underline">
                                       {r.last_name}, {r.first_name}{" "}
                                       {r.middle_name}
                                     </p>
@@ -920,7 +930,7 @@ export default function RegistrarDashboard({
                                       {r.grade_level} • {r.student_type}
                                     </p>
                                   </div>
-                                </div>
+                                </button>
                                 <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-800">
                                   {r.ticket_code}
                                 </span>
@@ -1088,21 +1098,27 @@ export default function RegistrarDashboard({
                               return (
                                 <tr key={r.id} className="hover:bg-slate-50/70">
                                   <td className="px-4 py-3">
-                                    <div className="flex items-center gap-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => setProfileRecord(r)}
+                                      className="flex items-center gap-3 text-left group"
+                                      title="Click to open full student profile"
+                                    >
                                       {thumbSrc ? (
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img
                                           src={thumbSrc}
                                           alt={r.first_name}
-                                          className="h-10 w-10 rounded-lg border border-slate-200 object-cover"
+                                          referrerPolicy="no-referrer"
+                                          className="h-11 w-11 rounded-lg border border-slate-200 object-cover transition group-hover:ring-2 group-hover:ring-blue-500"
                                         />
                                       ) : (
-                                        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600">
                                           <User className="h-4 w-4" />
                                         </div>
                                       )}
                                       <div>
-                                        <div className="font-bold text-slate-900">
+                                        <div className="font-bold text-slate-900 group-hover:text-blue-700 group-hover:underline">
                                           {r.last_name}, {r.first_name}{" "}
                                           {r.middle_name} {r.extension}
                                         </div>
@@ -1111,7 +1127,7 @@ export default function RegistrarDashboard({
                                           {r.city_address}
                                         </div>
                                       </div>
-                                    </div>
+                                    </button>
                                   </td>
                                   <td className="px-4 py-3">
                                     <div className="font-mono text-xs font-semibold text-slate-800">
@@ -1394,6 +1410,13 @@ export default function RegistrarDashboard({
       <StudentQrModal
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
+      />
+
+      <StudentProfileModal
+        record={profileRecord}
+        onClose={() => setProfileRecord(null)}
+        onEdit={(rec) => setEditingRecord(rec)}
+        onViewTicket={(rec) => onViewTicket(rec)}
       />
 
       {deskPinModal && (

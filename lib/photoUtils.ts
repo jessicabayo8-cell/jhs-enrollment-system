@@ -10,9 +10,13 @@ export function resolveStudentPhotoSrc(
     return idPhoto;
   }
   if (drivePhotoUrl) {
+    const idParamMatch = drivePhotoUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (idParamMatch && idParamMatch[1]) {
+      return `https://drive.google.com/thumbnail?id=${idParamMatch[1]}&sz=w600`;
+    }
     const match = drivePhotoUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
     if (match && match[1]) {
-      return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w400`;
+      return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w600`;
     }
     if (drivePhotoUrl.startsWith("http")) {
       return drivePhotoUrl;
