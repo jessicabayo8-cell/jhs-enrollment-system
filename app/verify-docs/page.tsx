@@ -110,12 +110,12 @@ function VerifyDocsInner() {
   return (
     <div className="relative min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
       <div
-        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat opacity-25"
+        className="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat opacity-65"
         style={{ backgroundImage: "url('/assets/school-bg.jpg')" }}
         aria-hidden="true"
       />
       <div
-        className="fixed inset-0 -z-10 bg-slate-50/86 backdrop-blur-[3px]"
+        className="fixed inset-0 -z-10 bg-slate-50/55 backdrop-blur-[1.5px]"
         aria-hidden="true"
       />
 
