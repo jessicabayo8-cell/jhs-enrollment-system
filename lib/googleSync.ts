@@ -321,6 +321,7 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
           "Restored from Drive"
         );
         updateEnrollment(created.id, {
+          email_status: row["EMAIL STATUS"] || "Restored from Drive",
           drive_photo_url: row["DRIVE PHOTO LINK"] || "",
           assigned_tab: row["ASSIGNED TAB"] || "",
           section: row["SECTION"] || "To Be Assigned",

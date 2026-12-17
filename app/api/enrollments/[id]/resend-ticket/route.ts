@@ -23,6 +23,16 @@ export async function POST(
     updateEnrollment(numericId, { email_status: emailResult.statusLabel }) ??
     record;
 
+  try {
+    const { syncEnrollmentDriveAndSheets } = await import("@/lib/googleSync");
+    await syncEnrollmentDriveAndSheets({
+      onlyRecordId: numericId,
+      skipRosterDocx: true,
+    });
+  } catch (err) {
+    console.error("Sync after resend-ticket failed:", err);
+  }
+
   return NextResponse.json({
     enrollment: updated,
     emailResult,

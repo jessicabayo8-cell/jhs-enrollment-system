@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -33,6 +33,61 @@ export default function EnrollmentTicketModal({
   const [resendMessage, setResendMessage] = useState<string | null>(
     emailDetail ?? null
   );
+  const [liveEmailStatus, setLiveEmailStatus] = useState<string>(
+    record?.email_status ?? ""
+  );
+
+  useEffect(() => {
+    setLiveEmailStatus(record?.email_status ?? "");
+  }, [record?.id, record?.email_status]);
+
+  useEffect(() => {
+    if (!record) return;
+    if (
+      !liveEmailStatus.toLowerCase().includes("sending") &&
+      !liveEmailStatus.toLowerCase().includes("queued")
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const poll = (attempt: number) => {
+      if (cancelled || attempt > 5) return;
+      setTimeout(async () => {
+        try {
+          const res = await fetch(
+            `/api/enrollments/${record.id}/email-status?ticket=${encodeURIComponent(
+              record.ticket_code
+            )}`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            if (data.email_status && !cancelled) {
+              setLiveEmailStatus(data.email_status);
+              if (
+                data.email_status.toLowerCase().includes("sending") ||
+                data.email_status.toLowerCase().includes("queued")
+              ) {
+                poll(attempt + 1);
+              } else {
+                onRecordUpdated?.({
+                  ...record,
+                  email_status: data.email_status,
+                });
+              }
+            }
+          }
+        } catch {
+          // ignore transient poll errors
+        }
+      }, 2000);
+    };
+
+    poll(1);
+    return () => {
+      cancelled = true;
+    };
+  }, [record, liveEmailStatus, onRecordUpdated]);
 
   if (!record) return null;
 
@@ -334,7 +389,17 @@ export default function EnrollmentTicketModal({
             <Mail className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
             <div>
               <span className="font-semibold">Email Status: </span>
-              <span>{record.email_status}</span>
+              <span
+                className={
+                  liveEmailStatus.toLowerCase().includes("sent")
+                    ? "font-semibold text-emerald-700"
+                    : liveEmailStatus.toLowerCase().includes("failed")
+                    ? "font-semibold text-rose-700"
+                    : "text-slate-700"
+                }
+              >
+                {liveEmailStatus || record.email_status}
+              </span>
               {resendMessage && (
                 <p className="mt-0.5 text-slate-500">{resendMessage}</p>
               )}

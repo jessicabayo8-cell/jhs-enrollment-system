@@ -1120,6 +1120,39 @@ export default function RegistrarDashboard({
                                     <div className="font-mono text-[11px] font-bold text-blue-700">
                                       {r.ticket_code}
                                     </div>
+                                    <div className="mt-0.5">
+                                      <span
+                                        className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                          r.email_status
+                                            .toLowerCase()
+                                            .includes("sent")
+                                            ? "bg-emerald-50 text-emerald-700"
+                                            : r.email_status
+                                                .toLowerCase()
+                                                .includes("failed") ||
+                                              r.email_status
+                                                .toLowerCase()
+                                                .includes("not configured")
+                                            ? "bg-rose-50 text-rose-700"
+                                            : "bg-slate-100 text-slate-600"
+                                        }`}
+                                        title={r.email_status}
+                                      >
+                                        {r.email_status
+                                          .toLowerCase()
+                                          .includes("sent")
+                                          ? "✓ Ticket Emailed"
+                                          : r.email_status
+                                              .toLowerCase()
+                                              .includes("failed")
+                                          ? "✕ Email Failed"
+                                          : r.email_status
+                                              .toLowerCase()
+                                              .includes("sending")
+                                          ? "Sending Email..."
+                                          : r.email_status}
+                                      </span>
+                                    </div>
                                   </td>
                                   <td className="px-4 py-3">
                                     <div className="font-semibold text-slate-800">
