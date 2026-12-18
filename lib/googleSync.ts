@@ -292,18 +292,30 @@ export async function deleteStudentFromDrive(
   }
 }
 
+let lastDriveMergeAt = 0;
+const recentlyDeletedLrns = new Set<string>();
+
+export function markLrnDeleted(lrn: string): void {
+  const clean = lrn.replace(/\D/g, "");
+  if (clean) recentlyDeletedLrns.add(clean);
+}
+
 /**
- * Restores enrollment records from the Google Sheet in Google Drive when local SQLite is empty
- * (e.g. after a Vercel serverless cold start).
+ * Restores and merges any enrollment records from Google Drive that are missing in local SQLite
+ * (essential on Vercel serverless where different requests may hit different instances).
  */
-export async function restoreEnrollmentsIfEmpty(): Promise<number> {
+export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> {
   const existing = listEnrollments();
-  if (existing.length > 0) return 0;
+  const now = Date.now();
+  if (!force && existing.length > 0 && now - lastDriveMergeAt < 8000) {
+    return 0;
+  }
 
   const appsScriptUrl = getAppsScriptUrl();
   if (!appsScriptUrl) return 0;
 
   try {
+    lastDriveMergeAt = now;
     const res = await fetch(
       `${appsScriptUrl}?schoolYear=${encodeURIComponent(SCHOOL_YEAR)}`,
       { method: "GET", redirect: "follow" }
@@ -314,10 +326,12 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
     };
     if (!data.ok || !Array.isArray(data.records)) return 0;
 
+    const existingLrns = new Set(existing.map((r) => r.lrn.replace(/\D/g, "")));
     let restored = 0;
     for (const row of data.records) {
       const lrn = String(row["LRN"] || "").replace(/\D/g, "");
       if (lrn.length !== 12) continue;
+      if (existingLrns.has(lrn) || recentlyDeletedLrns.has(lrn)) continue;
       try {
         const created = createEnrollment(
           {
@@ -369,6 +383,7 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
               row["REGISTRATION SOURCE"] === "Official FB Post Link"
                 ? "Official FB Post Link"
                 : "Direct / Walk-In",
+            parent_id_type: (row["PARENT ID TYPE"] || "") as EnrollmentRecord["parent_id_type"],
           },
           "Restored from Drive"
         );
@@ -387,6 +402,7 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
               : "Pending Schedule",
         });
         restored++;
+        existingLrns.add(lrn);
       } catch {
         // skip duplicate LRN
       }
@@ -413,6 +429,10 @@ export async function syncEnrollmentDriveAndSheets(options?: {
   skipRosterDocx?: boolean;
   schoolIdRenames?: SchoolIdFolderRename[];
 }): Promise<DriveSyncSummary> {
+  // Before any full-roster sync, merge any missing records from Drive so another serverless instance's students are NEVER overwritten
+  if (!options?.onlyRecordId) {
+    await restoreEnrollmentsIfEmpty(true);
+  }
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
 

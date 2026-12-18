@@ -8,6 +8,7 @@ import {
 } from "@/lib/db";
 import {
   deleteStudentFromDrive,
+  markLrnDeleted,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
 } from "@/lib/googleSync";
@@ -127,6 +128,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
   }
 
+  markLrnDeleted(existing.lrn);
   const deleted = deleteEnrollment(existing.id);
   if (!deleted) {
     return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
