@@ -667,12 +667,24 @@ export default function SocialEnrollmentForm({
                 <option value="">-- Select Valid Government ID Type --</option>
                 <option value="National ID (PhilSys)">National ID (PhilSys)</option>
                 <option value="Driver's License (LTO)">Driver&apos;s License (LTO)</option>
-                <option value="Passport">Passport</option>
+                <option value="Passport">Passport (DFA)</option>
                 <option value="PRC ID">PRC ID</option>
                 <option value="Postal ID">Postal ID</option>
-                <option value="UMID / SSS ID">UMID / SSS ID</option>
-                <option value="Voter's ID">Voter&apos;s ID</option>
-                <option value="Senior Citizen / PWD ID">Senior Citizen / PWD ID</option>
+                <option value="UMID (Unified Multi-Purpose ID)">UMID (Unified Multi-Purpose ID)</option>
+                <option value="SSS ID">SSS ID</option>
+                <option value="Pag-IBIG Loyalty Card">Pag-IBIG Loyalty Card</option>
+                <option value="TIN ID (BIR)">TIN ID (BIR)</option>
+                <option value="PhilHealth ID">PhilHealth ID</option>
+                <option value="GSIS eCard">GSIS eCard</option>
+                <option value="Voter's ID (COMELEC)">Voter&apos;s ID (COMELEC)</option>
+                <option value="Senior Citizen ID (OSCA)">Senior Citizen ID (OSCA)</option>
+                <option value="PWD ID">PWD ID</option>
+                <option value="NBI Clearance">NBI Clearance</option>
+                <option value="Police Clearance ID">Police Clearance ID</option>
+                <option value="Barangay ID">Barangay ID</option>
+                <option value="Solo Parent ID">Solo Parent ID</option>
+                <option value="OWWA / OFW eCard">OWWA / OFW eCard</option>
+                <option value="IBP ID">IBP ID</option>
               </select>
               <p className="mt-1 text-[11px] text-slate-500">
                 The system will verify via OCR that your uploaded ID matches the

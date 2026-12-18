@@ -82,6 +82,55 @@ const ID_TYPE_KEYWORDS: Record<ParentIdType, string[]> = {
     "PHL",
   ],
   "Postal ID": ["POSTAL", "PHLPOST", "PHILIPPINE POSTAL"],
+  "UMID (Unified Multi-Purpose ID)": [
+    "UMID",
+    "UNIFIED MULTI",
+    "CRN",
+    "SSS",
+    "GSIS",
+  ],
+  "SSS ID": ["SSS", "SOCIAL SECURITY", "CRN"],
+  "Pag-IBIG Loyalty Card": [
+    "PAG IBIG",
+    "PAGIBIG",
+    "HDMF",
+    "LOYALTY",
+    "HOME DEVELOPMENT",
+  ],
+  "TIN ID (BIR)": [
+    "TIN",
+    "BIR",
+    "INTERNAL REVENUE",
+    "TAXPAYER",
+    "BUREAU OF INTERNAL",
+  ],
+  "PhilHealth ID": [
+    "PHILHEALTH",
+    "PHILIPPINE HEALTH",
+    "HEALTH INSURANCE",
+    "PIN",
+  ],
+  "GSIS eCard": ["GSIS", "GOVERNMENT SERVICE", "ECARD", "UMID"],
+  "Voter's ID (COMELEC)": [
+    "COMELEC",
+    "VOTER",
+    "COMMISSION ON ELECTIONS",
+    "PRECINCT",
+  ],
+  "Senior Citizen ID (OSCA)": ["SENIOR CITIZEN", "OSCA", "SENIOR"],
+  "PWD ID": [
+    "PWD",
+    "DISABILITY",
+    "PERSONS WITH DISABILITY",
+    "NCDA",
+    "PDAO",
+  ],
+  "NBI Clearance": ["NBI", "NATIONAL BUREAU", "INVESTIGATION"],
+  "Police Clearance ID": ["PNP", "POLICE", "CLEARANCE", "NATIONAL POLICE"],
+  "Barangay ID": ["BARANGAY", "PUNONG BARANGAY", "BRGY"],
+  "Solo Parent ID": ["SOLO PARENT", "DSWD"],
+  "OWWA / OFW eCard": ["OWWA", "OFW", "OVERSEAS", "ECARD"],
+  "IBP ID": ["IBP", "INTEGRATED BAR", "ATTORNEY"],
   "UMID / SSS ID": [
     "UMID",
     "SSS",
@@ -279,6 +328,7 @@ export default function SmartDocumentCapture({
 }: SmartDocumentCaptureProps) {
   const { toast } = useFeedback();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const guideBoxRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -299,6 +349,8 @@ export default function SmartDocumentCapture({
   }, []);
 
   useEffect(() => {
+    // Pre-warm OCR worker early so document verification after capture is fast
+    getOcrWorker().catch(() => {});
     return () => stopCamera();
   }, [stopCamera]);
 
@@ -410,27 +462,63 @@ export default function SmartDocumentCapture({
 
   const captureFromVideo = useCallback(() => {
     const video = videoRef.current;
-    if (!video || video.videoWidth === 0) return;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
 
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    // Crop cleanly around the guide box region with slight padding
-    const cropW = vw * 0.84;
-    const cropH =
-      mode === "id"
-        ? Math.min(vh * 0.88, cropW / 1.52)
-        : Math.min(vh * 0.9, cropW * 1.32);
-    const sx = Math.max(0, (vw - cropW) / 2);
-    const sy = Math.max(0, (vh - cropH) / 2);
+
+    // Map the exact visible green guide box (accounting for CSS object-cover) to raw video coordinates
+    let sx = 0;
+    let sy = 0;
+    let cropW = vw;
+    let cropH = vh;
+
+    const box = guideBoxRef.current;
+    const videoRect = video.getBoundingClientRect();
+    const boxRect = box?.getBoundingClientRect();
+
+    if (
+      videoRect.width > 0 &&
+      videoRect.height > 0 &&
+      boxRect &&
+      boxRect.width > 0 &&
+      boxRect.height > 0
+    ) {
+      const scale = Math.max(videoRect.width / vw, videoRect.height / vh);
+      const renderedW = vw * scale;
+      const renderedH = vh * scale;
+      const offsetX = (renderedW - videoRect.width) / 2;
+      const offsetY = (renderedH - videoRect.height) / 2;
+
+      const relLeft = boxRect.left - videoRect.left + offsetX;
+      const relTop = boxRect.top - videoRect.top + offsetY;
+
+      sx = Math.max(0, relLeft / scale);
+      sy = Math.max(0, relTop / scale);
+      cropW = Math.min(vw - sx, boxRect.width / scale);
+      cropH = Math.min(vh - sy, boxRect.height / scale);
+    } else {
+      cropW = vw * 0.84;
+      cropH =
+        mode === "id"
+          ? Math.min(vh * 0.88, cropW / 1.586)
+          : Math.min(vh * 0.9, cropW * 1.32);
+      sx = Math.max(0, (vw - cropW) / 2);
+      sy = Math.max(0, (vh - cropH) / 2);
+    }
+
+    // Export at crisp high resolution matching the exact box aspect ratio
+    const outW = mode === "id" ? Math.max(1100, Math.round(cropW)) : Math.max(1000, Math.round(cropW));
+    const outH = Math.round((outW * cropH) / Math.max(1, cropW));
 
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(cropW);
-    canvas.height = Math.round(cropH);
+    canvas.width = outW;
+    canvas.height = outH;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
     stopCamera();
     validateAndAcceptDataUrl(dataUrl);
   }, [mode, stopCamera, validateAndAcceptDataUrl]);
@@ -565,17 +653,23 @@ export default function SmartDocumentCapture({
               muted
               className="h-64 w-full object-cover sm:h-72"
             />
-            {/* Target Box Overlay */}
+            {/* Target Box Overlay with Corner Alignment Guides */}
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4">
               <div
-                className={`flex items-center justify-center rounded-xl border-4 border-emerald-400 bg-emerald-500/10 shadow-[0_0_20px_rgba(52,211,153,0.45)] ${
+                ref={guideBoxRef}
+                className={`relative flex items-center justify-center rounded-xl border-2 border-emerald-400/90 bg-emerald-500/5 shadow-[0_0_20px_rgba(52,211,153,0.4)] ${
                   mode === "id"
-                    ? "aspect-[1.58/1] w-[84%] max-w-[320px]"
+                    ? "aspect-[1.586/1] w-[86%] max-w-[330px]"
                     : "aspect-[3/4] h-[82%]"
                 }`}
-              />
+              >
+                <span className="absolute -left-0.5 -top-0.5 h-5 w-5 rounded-tl-xl border-l-4 border-t-4 border-emerald-300" />
+                <span className="absolute -right-0.5 -top-0.5 h-5 w-5 rounded-tr-xl border-r-4 border-t-4 border-emerald-300" />
+                <span className="absolute -bottom-0.5 -left-0.5 h-5 w-5 rounded-bl-xl border-b-4 border-l-4 border-emerald-300" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-br-xl border-b-4 border-r-4 border-emerald-300" />
+              </div>
               <div className="mt-2 rounded-full bg-slate-900/85 px-3 py-1 text-[11px] font-bold text-white shadow">
-                Ipasok sa loob ng box, tapos i-click ang Capture
+                Itapat ang 4 na sulok sa box, tapos i-click ang Capture
               </div>
             </div>
           </div>

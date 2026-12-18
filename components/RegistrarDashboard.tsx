@@ -518,6 +518,120 @@ export default function RegistrarDashboard({
         </div>
       )}
 
+      {/* Desktop / Laptop Only: Grades 7-10 Enrollees Bar Graph */}
+      {stats && (
+        <div className="hidden lg:block rounded-2xl border border-slate-200/90 bg-white/95 p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
+                Enrollees Distribution by Grade Level (Grades 7–10)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Live breakdown across all Junior High School grade levels • Total:{" "}
+                <strong className="text-slate-800">{stats.total}</strong>{" "}
+                learner(s)
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                <span className="h-3 w-3 rounded-sm bg-emerald-500" /> Grade 7
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-amber-700">
+                <span className="h-3 w-3 rounded-sm bg-amber-400" /> Grade 8
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-rose-700">
+                <span className="h-3 w-3 rounded-sm bg-rose-500" /> Grade 9
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-blue-700">
+                <span className="h-3 w-3 rounded-sm bg-blue-600" /> Grade 10
+              </span>
+            </div>
+          </div>
+
+          {(() => {
+            const chartItems = [
+              {
+                grade: "Grade 7" as const,
+                count: stats.byGrade["Grade 7"] || 0,
+                barClass:
+                  "bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-emerald-200",
+                badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-200",
+              },
+              {
+                grade: "Grade 8" as const,
+                count: stats.byGrade["Grade 8"] || 0,
+                barClass:
+                  "bg-gradient-to-t from-amber-500 to-yellow-300 shadow-amber-200",
+                badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+              },
+              {
+                grade: "Grade 9" as const,
+                count: stats.byGrade["Grade 9"] || 0,
+                barClass:
+                  "bg-gradient-to-t from-rose-600 to-red-400 shadow-rose-200",
+                badgeClass: "bg-rose-50 text-rose-800 border-rose-200",
+              },
+              {
+                grade: "Grade 10" as const,
+                count: stats.byGrade["Grade 10"] || 0,
+                barClass:
+                  "bg-gradient-to-t from-blue-700 to-blue-500 shadow-blue-200",
+                badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+              },
+            ];
+            const maxVal = Math.max(1, ...chartItems.map((c) => c.count));
+
+            return (
+              <div className="relative rounded-xl border border-slate-100 bg-slate-50/70 px-6 pb-4 pt-8">
+                {/* Subtle horizontal gridlines */}
+                <div className="pointer-events-none absolute inset-x-6 bottom-12 top-8 flex flex-col justify-between">
+                  <div className="border-b border-dashed border-slate-200/80" />
+                  <div className="border-b border-dashed border-slate-200/80" />
+                  <div className="border-b border-dashed border-slate-200/80" />
+                  <div className="border-b border-slate-300" />
+                </div>
+
+                <div className="relative grid grid-cols-4 gap-8">
+                  {chartItems.map((item) => {
+                    const heightPct =
+                      item.count === 0
+                        ? 4
+                        : Math.max(12, Math.round((item.count / maxVal) * 100));
+                    const sharePct =
+                      stats.total > 0
+                        ? Math.round((item.count / stats.total) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={item.grade}
+                        className="flex flex-col items-center"
+                      >
+                        <div className="flex h-44 w-full items-end justify-center">
+                          <div className="flex w-20 flex-col items-center">
+                            <span
+                              className={`mb-2 rounded-full border px-2.5 py-0.5 text-xs font-extrabold shadow-2xs ${item.badgeClass}`}
+                            >
+                              {item.count} ({sharePct}%)
+                            </span>
+                            <div
+                              className={`w-16 rounded-t-xl shadow-md transition-all duration-500 ${item.barClass}`}
+                              style={{ height: `${Math.round(heightPct * 1.4)}px` }}
+                            />
+                          </div>
+                        </div>
+                        <span className="mt-2.5 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                          {item.grade}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* Admin Verification & Quick Actions Overview */}
       <div
         data-tour="quick-panels"
