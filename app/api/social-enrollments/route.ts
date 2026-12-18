@@ -171,58 +171,46 @@ export async function POST(request: NextRequest) {
     markLrnUpdated(immediateRecord.lrn);
     const requestOrigin = new URL(request.url).origin;
 
-    // Sync to Google Drive/Sheets & send email ticket in the background via after()
-    // so FB Post Link registration completes instantly without hanging.
-    after(async () => {
-      const emailResult = await sendEnrollmentTicketEmail(
-        immediateRecord,
-        requestOrigin
-      ).catch((err) => {
-        console.error("Social ticket email error:", err);
-        return {
-          sent: false,
-          statusLabel: "Email Failed (Ticket Saved)",
-          detail: err instanceof Error ? err.message : "Email error",
-          hasKasunduanAttachment: Boolean(
-            immediateRecord.missing_psa ||
-              immediateRecord.missing_sf9 ||
-              immediateRecord.missing_good_moral
-          ),
-        };
-      });
+    // Send the email ticket IMMEDIATELY before returning so parents receive it
+    // the instant they submit, and update email_status before Drive sync runs.
+    const emailResult = await sendEnrollmentTicketEmail(
+      immediateRecord,
+      requestOrigin
+    ).catch((err) => {
+      console.error("Social ticket email error:", err);
+      return {
+        sent: false,
+        statusLabel: "Email Failed (Ticket Saved)",
+        detail: err instanceof Error ? err.message : "Email error",
+        hasKasunduanAttachment: Boolean(
+          immediateRecord.missing_psa ||
+            immediateRecord.missing_sf9 ||
+            immediateRecord.missing_good_moral
+        ),
+      };
+    });
 
+    const latestRecord =
       updateEnrollment(immediateRecord.id, {
         email_status: emailResult.statusLabel,
-      });
-      markLrnUpdated(immediateRecord.lrn);
+      }) ?? immediateRecord;
+    markLrnUpdated(latestRecord.lrn);
 
+    // Sync to Google Drive/Sheets in the background via after() so submission stays fast.
+    after(async () => {
       await syncEnrollmentDriveAndSheetsWithRetry(
         {
-          onlyRecordId: immediateRecord.id,
+          onlyRecordId: latestRecord.id,
           skipRosterDocx: true,
         },
         3
       );
     });
 
-    const latestRecord =
-      listEnrollments().find((r) => r.id === immediateRecord.id) ??
-      immediateRecord;
-
     return NextResponse.json(
       {
         enrollment: latestRecord,
-        emailResult: {
-          sent: false,
-          statusLabel: "Sending email ticket...",
-          detail:
-            "Saved to Google Drive! Your Enrollment Ticket is being emailed.",
-          hasKasunduanAttachment: Boolean(
-            latestRecord.missing_psa ||
-              latestRecord.missing_sf9 ||
-              latestRecord.missing_good_moral
-          ),
-        },
+        emailResult,
       },
       { status: 201 }
     );

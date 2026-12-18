@@ -219,7 +219,7 @@ export async function sendEnrollmentTicketEmail(
           attachmentFilename: kasunduanBuffer ? kasunduanFilename : undefined,
         }),
         redirect: "follow",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(10000),
       });
 
       const json = (await res.json()) as { ok?: boolean; error?: string };

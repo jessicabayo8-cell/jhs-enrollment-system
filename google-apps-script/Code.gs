@@ -80,7 +80,13 @@ function doPost(e) {
           ),
         ];
       }
-      MailApp.sendEmail(mailOpts);
+      try {
+        MailApp.sendEmail(mailOpts);
+      } catch (mailErr) {
+        // Consumer @gmail.com accounts may reject noReply: true; retry without noReply
+        delete mailOpts.noReply;
+        MailApp.sendEmail(mailOpts);
+      }
       return ContentService.createTextOutput(
         JSON.stringify({ ok: true, sentTo: recipient })
       ).setMimeType(ContentService.MimeType.JSON);
