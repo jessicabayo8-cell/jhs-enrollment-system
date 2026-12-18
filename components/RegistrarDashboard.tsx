@@ -1117,7 +1117,23 @@ export default function RegistrarDashboard({
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {(r.missing_psa ||
+                                    r.missing_sf9 ||
+                                    r.missing_good_moral ||
+                                    r.status !== "Enrolled") && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleCopyVerifyLink(r, "parent")
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                      title="Generate 6-Digit Desk PIN & QR Code"
+                                    >
+                                      <Link2 className="h-3.5 w-3.5" /> Verify
+                                      QR / PIN
+                                    </button>
+                                  )}
                                   {(r.missing_psa ||
                                     r.missing_sf9 ||
                                     r.missing_good_moral) && (
@@ -1422,22 +1438,26 @@ export default function RegistrarDashboard({
                                     <div className="inline-flex items-center gap-1.5">
                                       {(r.missing_psa ||
                                         r.missing_sf9 ||
+                                        r.missing_good_moral ||
+                                        r.status !== "Enrolled") && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleCopyVerifyLink(
+                                              r,
+                                              "parent"
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                                          title="Generate 6-Digit Desk PIN & QR Code"
+                                        >
+                                          <Link2 className="h-3.5 w-3.5" />{" "}
+                                          Verify QR / PIN
+                                        </button>
+                                      )}
+                                      {(r.missing_psa ||
+                                        r.missing_sf9 ||
                                         r.missing_good_moral) && (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              handleCopyVerifyLink(
-                                                r,
-                                                "registrar"
-                                              )
-                                            }
-                                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-                                            title="Copy Registrar 1-Click Verification Link"
-                                          >
-                                            <Link2 className="h-3.5 w-3.5" />{" "}
-                                            Verify Link
-                                          </button>
                                           <a
                                             href={`/api/enrollments/${r.id}/kasunduan`}
                                             download
@@ -1447,7 +1467,6 @@ export default function RegistrarDashboard({
                                             <FileText className="h-3.5 w-3.5" />{" "}
                                             Kasunduan
                                           </a>
-                                        </>
                                       )}
                                       <button
                                         type="button"
