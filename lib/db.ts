@@ -210,7 +210,9 @@ export function createEnrollment(
   );
   const initialStatus: EnrollmentStatus =
     payload.status ??
-    (payload.registration_source === "Official FB Post Link" || hasMissingDocs
+    (payload.registration_source === "Official FB Post Link"
+      ? "Pending"
+      : hasMissingDocs
       ? "Temporarily Enrolled"
       : "Enrolled");
 

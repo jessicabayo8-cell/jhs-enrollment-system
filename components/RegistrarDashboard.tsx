@@ -323,8 +323,8 @@ export default function RegistrarDashboard({
     const ok = await confirm({
       title: "Mark Student as ENROLLED?",
       message: hasMissing
-        ? `${record.last_name}, ${record.first_name} still has pending PSA / SF9 / Good Moral requirements. Confirming will mark all requirements as submitted and change status from Temporarily Enrolled to ENROLLED.`
-        : `Confirm changing ${record.last_name}, ${record.first_name} from Temporarily Enrolled to ENROLLED.`,
+        ? `${record.last_name}, ${record.first_name} still has pending PSA / SF9 / Good Moral requirements. Confirming will mark all requirements as submitted and change status from ${record.status} to ENROLLED.`
+        : `Confirm changing ${record.last_name}, ${record.first_name} from ${record.status} to ENROLLED.`,
       confirmLabel: "Promote to ENROLLED",
       tone: "primary",
     });
@@ -1104,7 +1104,8 @@ export default function RegistrarDashboard({
                                       Official FB Post Link
                                     </span>
                                   )}
-                                  {r.status === "Temporarily Enrolled" && (
+                                  {(r.status === "Temporarily Enrolled" ||
+                                    r.status === "Pending") && (
                                     <button
                                       type="button"
                                       onClick={() => handlePromoteToEnrolled(r)}
@@ -1401,7 +1402,8 @@ export default function RegistrarDashboard({
                                           Official FB Post Link
                                         </span>
                                       )}
-                                  {r.status === "Temporarily Enrolled" && (
+                                  {(r.status === "Temporarily Enrolled" ||
+                                    r.status === "Pending") && (
                                         <button
                                           type="button"
                                           onClick={() =>

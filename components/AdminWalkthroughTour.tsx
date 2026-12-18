@@ -52,7 +52,7 @@ const TOUR_STEPS: TourStep[] = [
       "Switch between All Enrollees, Official FB Post Link registrations (with Parent ID verification docs), and 60-Student Tabs & Drive Sync.",
     mobileDescription:
       "Tap these pills to switch between All Enrollees, Official FB Post Link registrants, and 60-Student Drive Tabs.",
-    tip: "Official FB Post Link registrants start as Temporarily Enrolled until the team promotes them to Enrolled.",
+    tip: "Official FB Post Link registrants start as Pending until the parent visits school with required documents and the team confirms them as Enrolled.",
     requiredViewMode: "records",
   },
   {
