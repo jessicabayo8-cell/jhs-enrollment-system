@@ -174,15 +174,7 @@ export async function POST(request: NextRequest) {
     // Sync to Google Drive/Sheets & send email ticket in the background via after()
     // so FB Post Link registration completes instantly without hanging.
     after(async () => {
-      await syncEnrollmentDriveAndSheetsWithRetry(
-        {
-          onlyRecordId: immediateRecord.id,
-          skipRosterDocx: true,
-        },
-        3
-      );
-
-      const emailResult = await sendEnrollmentTicketEmail(
+      const emailPromise = sendEnrollmentTicketEmail(
         immediateRecord,
         requestOrigin
       ).catch((err) => {
@@ -198,6 +190,16 @@ export async function POST(request: NextRequest) {
           ),
         };
       });
+
+      const syncPromise = syncEnrollmentDriveAndSheetsWithRetry(
+        {
+          onlyRecordId: immediateRecord.id,
+          skipRosterDocx: true,
+        },
+        3
+      );
+
+      const [emailResult] = await Promise.all([emailPromise, syncPromise]);
 
       updateEnrollment(immediateRecord.id, {
         email_status: emailResult.statusLabel,

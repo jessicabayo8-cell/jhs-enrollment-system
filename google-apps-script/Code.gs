@@ -63,13 +63,13 @@ function doPost(e) {
 
     // Action 1: Send Email Ticket (+ optional Kasunduan .docx attachment)
     if (data.action === "send_email") {
+      var recipient = String(data.to || "").trim();
       var mailOpts = {
-        to: data.to,
+        to: recipient,
         subject: data.subject,
         htmlBody: data.htmlBody,
         name: data.senderName || "Las Piñas CAA National High School (No-Reply)",
         noReply: true,
-        replyTo: data.replyTo || "noreply@deped.gov.ph",
       };
       if (data.attachmentBase64 && data.attachmentFilename) {
         mailOpts.attachments = [
@@ -82,7 +82,7 @@ function doPost(e) {
       }
       MailApp.sendEmail(mailOpts);
       return ContentService.createTextOutput(
-        JSON.stringify({ ok: true, sentTo: data.to })
+        JSON.stringify({ ok: true, sentTo: recipient })
       ).setMimeType(ContentService.MimeType.JSON);
     }
 

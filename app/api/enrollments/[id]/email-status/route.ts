@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { getEnrollmentById } from "@/lib/db";
+import { getEnrollmentById, getEnrollmentByTicketCode } from "@/lib/db";
+import { restoreEnrollmentsIfEmpty } from "@/lib/googleSync";
 
 export async function GET(
   request: NextRequest,
@@ -14,13 +15,21 @@ export async function GET(
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
-  const record = getEnrollmentById(numericId);
+  const ticket = new URL(request.url).searchParams.get("ticket") ?? "";
+  let record =
+    (ticket ? getEnrollmentByTicketCode(ticket) : null) ??
+    getEnrollmentById(numericId);
+  if (!record) {
+    await restoreEnrollmentsIfEmpty(true);
+    record =
+      (ticket ? getEnrollmentByTicketCode(ticket) : null) ??
+      getEnrollmentById(numericId);
+  }
   if (!record) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   const session = await getAdminSession();
-  const ticket = new URL(request.url).searchParams.get("ticket");
   if (!session && ticket !== record.ticket_code) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

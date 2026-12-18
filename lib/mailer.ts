@@ -203,37 +203,38 @@ export async function sendEnrollmentTicketEmail(
 
   if (appsScriptUrl) {
     try {
+      const recipientEmail = record.guardian_email.trim();
       const res = await fetch(appsScriptUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "send_email",
-          to: record.guardian_email,
+          to: recipientEmail,
           subject,
           htmlBody: html,
           senderName: "Las Piñas CAA National High School (No-Reply)",
-          replyTo: "noreply@deped.gov.ph",
           attachmentBase64: kasunduanBuffer
             ? kasunduanBuffer.toString("base64")
             : undefined,
           attachmentFilename: kasunduanBuffer ? kasunduanFilename : undefined,
         }),
         redirect: "follow",
+        signal: AbortSignal.timeout(15000),
       });
 
       const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!json.ok) {
+      if (!res.ok || !json.ok) {
         throw new Error(json.error || "Apps Script MailApp failed.");
       }
 
       return {
         sent: true,
         statusLabel: hasMissingDocs
-          ? `Sent via Gmail with Kasunduan to ${record.guardian_email}`
-          : `Sent via Gmail to ${record.guardian_email}`,
+          ? `Sent via Gmail with Kasunduan to ${recipientEmail}`
+          : `Sent via Gmail to ${recipientEmail}`,
         detail: hasMissingDocs
-          ? `Enrollment ticket and Kasunduan (.docx) emailed via Gmail to ${record.guardian_email}.`
-          : `Enrollment ticket emailed via Gmail to ${record.guardian_email}.`,
+          ? `Enrollment ticket and Kasunduan (.docx) emailed via Gmail to ${recipientEmail}.`
+          : `Enrollment ticket emailed via Gmail to ${recipientEmail}.`,
         hasKasunduanAttachment: hasMissingDocs,
       };
     } catch (error) {

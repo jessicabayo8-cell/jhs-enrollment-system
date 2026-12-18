@@ -118,9 +118,14 @@ export default function EnrollmentTicketModal({
     setResending(true);
     setResendMessage(null);
     try {
-      const res = await fetch(`/api/enrollments/${record.id}/resend-ticket`, {
-        method: "POST",
-      });
+      const res = await fetch(
+        `/api/enrollments/${record.id}/resend-ticket?lrn=${encodeURIComponent(
+          record.lrn
+        )}&ticket=${encodeURIComponent(record.ticket_code)}`,
+        {
+          method: "POST",
+        }
+      );
       const data = await res.json();
       if (res.ok && data.enrollment) {
         onRecordUpdated?.(data.enrollment);
