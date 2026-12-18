@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Smartphone, ShieldAlert } from "lucide-react";
 import { FeedbackProvider } from "@/components/FeedbackProvider";
 import SocialEnrollmentForm from "@/components/SocialEnrollmentForm";
+import PrincipalWelcomeBanner from "@/components/PrincipalWelcomeBanner";
 import EnrollmentTicketModal from "@/components/EnrollmentTicketModal";
 import type { EnrollmentRecord } from "@/lib/types";
 
@@ -80,6 +81,7 @@ function SocialRegisterShell() {
       </header>
 
       <main className="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <PrincipalWelcomeBanner />
         {isMobile === null ? (
           <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white/95 p-8 text-center shadow-sm">
             <p className="text-sm font-semibold text-slate-600">

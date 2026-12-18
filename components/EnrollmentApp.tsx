@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import EnrollmentForm from "./EnrollmentForm";
+import PrincipalWelcomeBanner from "./PrincipalWelcomeBanner";
 import RegistrarDashboard from "./RegistrarDashboard";
 import EnrollmentTicketModal from "./EnrollmentTicketModal";
 import AdminLoginScreen from "./AdminLoginScreen";
@@ -182,7 +183,10 @@ function EnrollmentAppShell({
       {/* Main Content */}
       <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
         {activeTab === "form" ? (
-          <EnrollmentForm onSubmitted={handleSubmitted} />
+          <>
+            <PrincipalWelcomeBanner />
+            <EnrollmentForm onSubmitted={handleSubmitted} />
+          </>
         ) : checkingAuth ? (
           <div className="rounded-2xl bg-white/90 py-16 text-center text-sm font-medium text-slate-600 shadow-lg backdrop-blur-md">
             Checking administrator session...
