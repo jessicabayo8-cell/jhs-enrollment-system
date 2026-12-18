@@ -233,20 +233,18 @@ export default function AdminWalkthroughTour({
         transform: "translate(-50%, -50%)",
       };
     }
-    const cardW = 410;
-    const cardH = 270;
-    const margin = 16;
+    const cardW = Math.min(420, window.innerWidth - 24);
+    const estimatedCardH = 350;
+    const margin = 14;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
     let top = rect.top + rect.height + margin;
-    if (top + cardH > vh - margin) {
-      top = Math.max(margin, rect.top - cardH - margin);
+    if (top + estimatedCardH > vh - margin) {
+      top = rect.top - estimatedCardH - margin;
     }
-    // If target is taller than viewport, center card near top-right/bottom
-    if (rect.height > vh * 0.65) {
-      top = Math.max(margin + 60, Math.min(vh - cardH - margin, 110));
-    }
+    // Always clamp inside the visible viewport so the bottom Finish Tour button is never cut off
+    top = Math.max(margin, Math.min(vh - estimatedCardH - margin, top));
 
     let left = Math.max(
       margin,
@@ -254,7 +252,7 @@ export default function AdminWalkthroughTour({
     );
     if (left < margin) left = margin;
 
-    return { top, left, width: cardW };
+    return { top, left, width: cardW, maxHeight: vh - margin * 2 };
   };
 
   return (
@@ -295,8 +293,9 @@ export default function AdminWalkthroughTour({
       {!isMobile ? (
         <div
           style={computeDesktopPopoverStyle()}
-          className="fixed z-[75] rounded-2xl border border-blue-200 bg-white p-5 shadow-2xl transition-all duration-300"
+          className="fixed z-[75] flex flex-col overflow-hidden rounded-2xl border border-blue-200 bg-white p-5 shadow-2xl transition-all duration-300"
         >
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
               <Laptop className="h-3.5 w-3.5" />
@@ -323,8 +322,9 @@ export default function AdminWalkthroughTour({
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
             <span>{step.tip}</span>
           </div>
+          </div>
 
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="mt-4 flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <div className="flex gap-1">
               {TOUR_STEPS.map((s, idx) => (
                 <button
@@ -375,8 +375,9 @@ export default function AdminWalkthroughTour({
         </div>
       ) : (
         /* Mobile Phone Docked Bottom Sheet Walkthrough Card */
-        <div className="fixed inset-x-0 bottom-0 z-[75] rounded-t-3xl border-t border-blue-200 bg-white p-4 pb-6 shadow-[0_-12px_40px_rgba(2,6,23,0.35)]">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" />
+        <div className="fixed inset-x-0 bottom-0 z-[75] flex max-h-[82dvh] flex-col rounded-t-3xl border-t border-blue-200 bg-white p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(2,6,23,0.35)]">
+          <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-slate-300" />
+          <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
               <Smartphone className="h-3.5 w-3.5" />
@@ -403,8 +404,9 @@ export default function AdminWalkthroughTour({
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
             <span>{step.tip}</span>
           </div>
+          </div>
 
-          <div className="mt-4 flex items-center gap-2">
+          <div className="mt-3 flex shrink-0 items-center gap-2 border-t border-slate-100 pt-3">
             <button
               type="button"
               disabled={isFirst}
