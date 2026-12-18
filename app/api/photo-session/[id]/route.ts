@@ -20,6 +20,7 @@ export async function GET(
 
   const infoToken = request.nextUrl.searchParams.get("info") || undefined;
   const skipCloud = request.nextUrl.searchParams.get("fast") === "1";
+  const sinceVer = request.nextUrl.searchParams.get("since") || "";
   let studentInfo: {
     studentName?: string;
     lrn?: string;
@@ -48,6 +49,7 @@ export async function GET(
 
   const local = getPhotoSession(cleanId);
   let idPhoto = local?.id_photo || "";
+  let photoVersion = local?.photo_version || "";
 
   if (!studentInfo && local?.student_info) {
     try {
@@ -57,26 +59,33 @@ export async function GET(
     }
   }
 
-  if (!idPhoto && !skipCloud) {
+  if (!skipCloud) {
     const appsScriptUrl = getAppsScriptUrl();
     if (appsScriptUrl) {
       try {
         const res = await fetch(
-          `${appsScriptUrl}?action=get_photo_session&sessionId=${encodeURIComponent(cleanId)}`,
+          `${appsScriptUrl}?action=get_photo_session&sessionId=${encodeURIComponent(cleanId)}&since=${encodeURIComponent(sinceVer || photoVersion)}`,
           { method: "GET", redirect: "follow" }
         );
         if (res.ok) {
           const data = (await res.json()) as {
             ok?: boolean;
+            unchanged?: boolean;
             id_photo?: string;
+            photoVersion?: string;
           };
-          if (data.ok && data.id_photo) {
-            idPhoto = data.id_photo;
-            upsertPhotoSession(
-              cleanId,
-              studentInfo ? JSON.stringify(studentInfo) : "{}",
-              idPhoto
-            );
+          if (data.ok && !data.unchanged && data.id_photo) {
+            const cloudVer = data.photoVersion || "";
+            if (!photoVersion || !cloudVer || cloudVer >= photoVersion) {
+              idPhoto = data.id_photo;
+              photoVersion = cloudVer || photoVersion;
+              upsertPhotoSession(
+                cleanId,
+                studentInfo ? JSON.stringify(studentInfo) : "{}",
+                idPhoto,
+                photoVersion
+              );
+            }
           }
         }
       } catch {
@@ -85,12 +94,23 @@ export async function GET(
     }
   }
 
+  if (sinceVer && photoVersion && sinceVer === photoVersion) {
+    return NextResponse.json({
+      ok: true,
+      sessionId: cleanId,
+      unchanged: true,
+      photoVersion,
+      hasPhoto: Boolean(idPhoto),
+    });
+  }
+
   return NextResponse.json({
     ok: true,
     sessionId: cleanId,
     studentInfo,
     hasPhoto: Boolean(idPhoto),
     id_photo: idPhoto,
+    photoVersion,
   });
 }
 
@@ -138,7 +158,8 @@ export async function POST(
       sex: verified.data.sex,
     });
 
-    upsertPhotoSession(cleanId, studentInfoJson, body.id_photo);
+    const photoVersion = String(Date.now());
+    upsertPhotoSession(cleanId, studentInfoJson, body.id_photo, photoVersion);
 
     const appsScriptUrl = getAppsScriptUrl();
     if (appsScriptUrl) {
@@ -152,6 +173,7 @@ export async function POST(
               action: "save_photo_session",
               sessionId: cleanId,
               id_photo: photoPayload,
+              photoVersion,
             }),
             redirect: "follow",
           });
@@ -161,7 +183,7 @@ export async function POST(
       });
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, photoVersion });
   } catch (error) {
     console.error("POST /api/photo-session/[id] error:", error);
     return NextResponse.json(

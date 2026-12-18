@@ -35,18 +35,20 @@ function doPost(e) {
       var cache = CacheService.getScriptCache();
       var sid = String(data.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
       var rawPhoto = String(data.id_photo || "");
+      var pVer = String(data.photoVersion || Date.now());
       if (sid && rawPhoto) {
         var chunkSize = 80000;
         var chunks = Math.ceil(rawPhoto.length / chunkSize);
         var entries = {};
         entries["photo_" + sid + "_n"] = String(chunks);
+        entries["photo_" + sid + "_v"] = pVer;
         for (var c = 0; c < chunks; c++) {
           entries["photo_" + sid + "_" + c] = rawPhoto.substring(c * chunkSize, (c + 1) * chunkSize);
         }
         cache.putAll(entries, 1800);
       }
       return ContentService.createTextOutput(
-        JSON.stringify({ ok: true })
+        JSON.stringify({ ok: true, photoVersion: pVer })
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -317,7 +319,14 @@ function doGet(e) {
     if (e && e.parameter && e.parameter.action === "get_photo_session") {
       var cache = CacheService.getScriptCache();
       var sid = String(e.parameter.sessionId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      var sinceVer = String(e.parameter.since || "");
       var photo = "";
+      var curVer = sid ? cache.get("photo_" + sid + "_v") || "" : "";
+      if (sid && sinceVer && curVer && curVer === sinceVer) {
+        return ContentService.createTextOutput(
+          JSON.stringify({ ok: true, unchanged: true, photoVersion: curVer })
+        ).setMimeType(ContentService.MimeType.JSON);
+      }
       if (sid) {
         var nStr = cache.get("photo_" + sid + "_n");
         if (nStr) {
@@ -337,7 +346,7 @@ function doGet(e) {
         }
       }
       return ContentService.createTextOutput(
-        JSON.stringify({ ok: true, id_photo: photo })
+        JSON.stringify({ ok: true, id_photo: photo, photoVersion: curVer })
       ).setMimeType(ContentService.MimeType.JSON);
     }
 

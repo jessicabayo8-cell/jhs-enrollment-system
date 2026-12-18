@@ -119,10 +119,17 @@ function getDb(): DatabaseSync {
       session_id TEXT PRIMARY KEY,
       student_info TEXT NOT NULL DEFAULT '{}',
       id_photo TEXT NOT NULL DEFAULT '',
+      photo_version TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  const psCols = (
+    db.prepare(`PRAGMA table_info(photo_sessions)`).all() as Array<{ name: string }>
+  ).map((c) => c.name);
+  if (!psCols.includes("photo_version")) {
+    db.exec(`ALTER TABLE photo_sessions ADD COLUMN photo_version TEXT NOT NULL DEFAULT ''`);
+  }
 
   dbInstance = db;
   return db;
@@ -649,7 +656,8 @@ export function setBatchSizeSetting(size: number): number {
 export function upsertPhotoSession(
   sessionId: string,
   studentInfoJson: string,
-  idPhoto: string
+  idPhoto: string,
+  photoVersion = ""
 ): void {
   const db = getDb();
   // Clean up sessions older than 3 hours
@@ -658,25 +666,36 @@ export function upsertPhotoSession(
   ).run();
 
   db.prepare(
-    `INSERT INTO photo_sessions (session_id, student_info, id_photo, updated_at)
-     VALUES (?, ?, ?, datetime('now'))
+    `INSERT INTO photo_sessions (session_id, student_info, id_photo, photo_version, updated_at)
+     VALUES (?, ?, ?, ?, datetime('now'))
      ON CONFLICT(session_id) DO UPDATE SET
        student_info = CASE WHEN excluded.student_info != '{}' THEN excluded.student_info ELSE photo_sessions.student_info END,
        id_photo = CASE WHEN excluded.id_photo != '' THEN excluded.id_photo ELSE photo_sessions.id_photo END,
+       photo_version = CASE WHEN excluded.photo_version != '' THEN excluded.photo_version ELSE photo_sessions.photo_version END,
        updated_at = datetime('now')`
-  ).run(sessionId, studentInfoJson, idPhoto);
+  ).run(sessionId, studentInfoJson, idPhoto, photoVersion);
 }
 
 export function getPhotoSession(
   sessionId: string
-): { session_id: string; student_info: string; id_photo: string } | null {
+): {
+  session_id: string;
+  student_info: string;
+  id_photo: string;
+  photo_version: string;
+} | null {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT session_id, student_info, id_photo FROM photo_sessions WHERE session_id = ?`
+      `SELECT session_id, student_info, id_photo, photo_version FROM photo_sessions WHERE session_id = ?`
     )
     .get(sessionId) as
-    | { session_id: string; student_info: string; id_photo: string }
+    | {
+        session_id: string;
+        student_info: string;
+        id_photo: string;
+        photo_version: string;
+      }
     | undefined;
   return row ?? null;
 }

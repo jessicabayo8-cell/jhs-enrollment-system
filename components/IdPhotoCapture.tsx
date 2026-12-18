@@ -61,7 +61,8 @@ export default function IdPhotoCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const syncedSessionsRef = useRef<Set<string>>(new Set());
+  const lastSyncedVersionRef = useRef<string>("");
+  const lastSyncedSignatureRef = useRef<string>("");
   const pollingInFlightRef = useRef(false);
 
   const [cameraActive, setCameraActive] = useState(false);
@@ -122,60 +123,62 @@ export default function IdPhotoCapture({
     video.play().catch(() => {});
   }, [cameraActive, facingMode]);
 
-  // Poll remote mobile photo capture session until synced (strictly once per session)
+  // Keep polling active phone session so retakes on the SAME link/QR automatically replace the photo in the form
   useEffect(() => {
-    if (!remoteQrOpen || !remoteSession?.sessionId) return;
+    if (!remoteSession?.sessionId) return;
     const activeSessionId = remoteSession.sessionId;
     let cancelled = false;
 
     const timer = setInterval(async () => {
-      if (
-        cancelled ||
-        pollingInFlightRef.current ||
-        syncedSessionsRef.current.has(activeSessionId)
-      ) {
+      if (cancelled || pollingInFlightRef.current) {
         return;
       }
       pollingInFlightRef.current = true;
       try {
+        const sinceParam = lastSyncedVersionRef.current
+          ? `?since=${encodeURIComponent(lastSyncedVersionRef.current)}`
+          : "";
         const res = await fetch(
-          `/api/photo-session/${encodeURIComponent(activeSessionId)}`
+          `/api/photo-session/${encodeURIComponent(activeSessionId)}${sinceParam}`
         );
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as {
+          unchanged?: boolean;
           hasPhoto?: boolean;
           id_photo?: string;
+          photoVersion?: string;
         };
-        if (
-          data.hasPhoto &&
-          data.id_photo &&
-          !syncedSessionsRef.current.has(activeSessionId)
-        ) {
-          syncedSessionsRef.current.add(activeSessionId);
-          clearInterval(timer);
-          onChange(data.id_photo);
-          setRemoteQrOpen(false);
-          setRemoteQrExpanded(false);
-          setRemoteSession(null);
-          toast({
-            type: "success",
-            title: "School ID Photo Synced!",
-            message:
-              "HD photo from mobile camera has been synced to this form.",
-          });
-        }
+        if (data.unchanged || !data.hasPhoto || !data.id_photo) return;
+
+        const sig = `${data.photoVersion || ""}|${data.id_photo.length}|${data.id_photo.slice(-40)}`;
+        if (sig === lastSyncedSignatureRef.current) return;
+
+        const isRetake = lastSyncedSignatureRef.current !== "";
+        lastSyncedVersionRef.current = data.photoVersion || String(Date.now());
+        lastSyncedSignatureRef.current = sig;
+
+        onChange(data.id_photo);
+        setRemoteQrOpen(false);
+        setRemoteQrExpanded(false);
+        toast({
+          type: "success",
+          title: isRetake ? "School ID Photo Updated!" : "School ID Photo Synced!",
+          message: isRetake
+            ? "Retake from phone replaced the previous photo. Uploads to Drive upon Submit."
+            : "HD photo from phone attached to this form. Uploads to Drive upon Submit.",
+        });
       } catch {
         // Ignore transient network errors while polling
       } finally {
         pollingInFlightRef.current = false;
       }
-    }, 650);
+    }, 1000);
 
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [remoteQrOpen, remoteSession, onChange, toast]);
+  }, [remoteSession, onChange, toast]);
 
   const handleOpenRemoteQr = async () => {
     setCreatingRemote(true);
@@ -209,6 +212,8 @@ export default function IdPhotoCapture({
         data.token
       )}`;
       const qrDataUrl = await QRCode.toDataURL(url, { width: 440, margin: 2 });
+      lastSyncedVersionRef.current = "";
+      lastSyncedSignatureRef.current = "";
       setRemoteSession({ sessionId: data.sessionId, url, qrDataUrl });
       setRemoteQrOpen(true);
     } catch {
@@ -833,7 +838,13 @@ export default function IdPhotoCapture({
               <button
                 type="button"
                 disabled={creatingRemote}
-                onClick={handleOpenRemoteQr}
+                onClick={() => {
+                  if (remoteSession && !remoteQrOpen) {
+                    setRemoteQrOpen(true);
+                  } else {
+                    handleOpenRemoteQr();
+                  }
+                }}
                 className="flex items-center justify-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-800 shadow-xs transition hover:bg-indigo-100 disabled:opacity-60"
               >
                 {creatingRemote ? (
@@ -841,10 +852,25 @@ export default function IdPhotoCapture({
                 ) : (
                   <QrCode className="h-4 w-4 text-indigo-700" />
                 )}
-                Take Photo via Phone (QR / Link)
+                {remoteSession
+                  ? "Show Active Phone QR / Link"
+                  : "Take Photo via Phone (QR / Link)"}
               </button>
             )}
           </div>
+
+          {remoteSession && !remoteQrOpen && value && (
+            <div className="flex w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
+              <span>Phone link active — retakes auto-replace photo</span>
+              <button
+                type="button"
+                onClick={() => setRemoteSession(null)}
+                className="font-bold text-emerald-900 underline hover:text-emerald-700"
+              >
+                Disconnect
+              </button>
+            </div>
+          )}
 
           {remoteQrOpen && remoteSession && (
             <div className="mt-2 w-full rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-center">
