@@ -121,182 +121,136 @@ function scatterRoundRobin(
   return overflow;
 }
 
+function buildBalancedGradeBatches(
+  students: EnrollmentRecord[],
+  gradeLabel: EnrollmentRecord["grade_level"],
+  category: SpreadsheetTabGroup["category"]
+): SpreadsheetTabGroup[] {
+  if (students.length === 0) return [];
+  const batchCount = Math.ceil(students.length / BATCH_SIZE);
+  const maleBuckets: EnrollmentRecord[][] = Array.from(
+    { length: batchCount },
+    () => []
+  );
+  const femaleBuckets: EnrollmentRecord[][] = Array.from(
+    { length: batchCount },
+    () => []
+  );
+
+  const partitionSexPool = (sex: "Male" | "Female") => {
+    const allSex = students
+      .filter((r) => r.sex === sex)
+      .sort(compareStudentsAlphabetically);
+    const highAvg = allSex.filter((r) => isHighAverage(r));
+    const pwdSned = allSex.filter(
+      (r) => !isHighAverage(r) && isPwdOrSned(r)
+    );
+    const regular = allSex.filter(
+      (r) => !isHighAverage(r) && !isPwdOrSned(r)
+    );
+    return { highAvg, pwdSned, regular };
+  };
+
+  const mPools = partitionSexPool("Male");
+  const fPools = partitionSexPool("Female");
+
+  // Step A: Scatter 88+ average students evenly across all batches
+  const mOverflow1 = scatterRoundRobin(
+    mPools.highAvg,
+    maleBuckets,
+    TARGET_PER_SEX,
+    0
+  );
+  const fOverflow1 = scatterRoundRobin(
+    fPools.highAvg,
+    femaleBuckets,
+    TARGET_PER_SEX,
+    0
+  );
+
+  // Step B: Scatter PWD / SNED learners evenly across all batches
+  const mOverflow2 = scatterRoundRobin(
+    mPools.pwdSned,
+    maleBuckets,
+    TARGET_PER_SEX,
+    1 % batchCount
+  );
+  const fOverflow2 = scatterRoundRobin(
+    fPools.pwdSned,
+    femaleBuckets,
+    TARGET_PER_SEX,
+    1 % batchCount
+  );
+
+  // Step C: Distribute remaining learners evenly up to 30 per sex
+  const mOverflow3 = scatterRoundRobin(
+    mPools.regular,
+    maleBuckets,
+    TARGET_PER_SEX,
+    0
+  );
+  const fOverflow3 = scatterRoundRobin(
+    fPools.regular,
+    femaleBuckets,
+    TARGET_PER_SEX,
+    0
+  );
+
+  // Step D: Combine per batch and fill any remaining slots up to 60 if one sex has < 30
+  const combinedBuckets: EnrollmentRecord[][] = Array.from(
+    { length: batchCount },
+    (_, idx) => [...maleBuckets[idx], ...femaleBuckets[idx]]
+  );
+
+  const remainingOverflow = [
+    ...mOverflow1,
+    ...mOverflow2,
+    ...mOverflow3,
+    ...fOverflow1,
+    ...fOverflow2,
+    ...fOverflow3,
+  ];
+  scatterRoundRobin(remainingOverflow, combinedBuckets, BATCH_SIZE, 0);
+
+  return combinedBuckets.map((bucket, idx) => {
+    const batchStudents = bucket.sort(compareStudentsAlphabetically);
+    return {
+      tabName: `${gradeLabel} - Batch ${idx + 1}`,
+      category,
+      batchNumber: idx + 1,
+      totalCount: batchStudents.length,
+      maleCount: batchStudents.filter((s) => s.sex === "Male").length,
+      femaleCount: batchStudents.filter((s) => s.sex === "Female").length,
+      students: batchStudents,
+    };
+  });
+}
+
 /**
- * Groups students into 60-student tabs:
- * 1. Grade 7 Priority (non-transferee Grade 7):
- *    - Scatters students with General Average >= 88 evenly across all Grade 7 batches
- *      (so 88+ students are never concentrated in a single section).
- *    - Scatters PWD / SNED learners evenly across batches.
- *    - Targets balanced Male/Female split (30M / 30F) per 60-student batch.
- *    - Sorts every resulting batch alphabetically by LAST NAME (tie-break FIRST/MIDDLE).
- * 2. Transferees across Grades 7-10:
- *    - Grouped into 60-student tabs sorted by Grade Level, Origin School (Public/Private),
- *      and alphabetically by name.
- * 3. Continuing Grades 8-10 (non-transferees, if any):
- *    - Grouped per grade level in 60-student tabs.
+ * Groups students strictly by Grade Level (never mixing Grades 7, 8, 9, and 10)
+ * into 60-student balanced batches:
+ * - Scatters students with General Average >= 88 evenly across batches of that grade.
+ * - Scatters PWD / SNED learners evenly across batches of that grade.
+ * - Targets balanced Male/Female split (30M / 30F) per 60-student batch.
+ * - Sorts every batch alphabetically by LAST NAME (tie-break FIRST/MIDDLE).
  */
 export function buildSpreadsheetTabGroups(
   allRecords: EnrollmentRecord[]
 ): SpreadsheetTabGroup[] {
   const tabs: SpreadsheetTabGroup[] = [];
 
-  // 1. Grade 7 Priority (non-transferees)
-  const grade7Priority = allRecords.filter(
-    (r) => r.grade_level === "Grade 7" && r.student_type !== "Transferee"
+  // 1. Grade 7 (Priority: all Grade 7 students together, never mixed with Grades 8-10)
+  const grade7Students = allRecords.filter((r) => r.grade_level === "Grade 7");
+  tabs.push(
+    ...buildBalancedGradeBatches(grade7Students, "Grade 7", "Grade 7 Priority")
   );
 
-  if (grade7Priority.length > 0) {
-    const batchCount = Math.ceil(grade7Priority.length / BATCH_SIZE);
-    const maleBuckets: EnrollmentRecord[][] = Array.from(
-      { length: batchCount },
-      () => []
-    );
-    const femaleBuckets: EnrollmentRecord[][] = Array.from(
-      { length: batchCount },
-      () => []
-    );
-
-    const partitionSexPool = (sex: "Male" | "Female") => {
-      const allSex = grade7Priority
-        .filter((r) => r.sex === sex)
-        .sort(compareStudentsAlphabetically);
-      const highAvg = allSex.filter((r) => isHighAverage(r));
-      const pwdSned = allSex.filter(
-        (r) => !isHighAverage(r) && isPwdOrSned(r)
-      );
-      const regular = allSex.filter(
-        (r) => !isHighAverage(r) && !isPwdOrSned(r)
-      );
-      return { highAvg, pwdSned, regular };
-    };
-
-    const mPools = partitionSexPool("Male");
-    const fPools = partitionSexPool("Female");
-
-    // Step A: Scatter 88+ average students evenly across all batches (aiming <= 30 per sex per batch)
-    const mOverflow1 = scatterRoundRobin(
-      mPools.highAvg,
-      maleBuckets,
-      TARGET_PER_SEX,
-      0
-    );
-    const fOverflow1 = scatterRoundRobin(
-      fPools.highAvg,
-      femaleBuckets,
-      TARGET_PER_SEX,
-      0
-    );
-
-    // Step B: Scatter PWD / SNED learners evenly across all batches
-    const mOverflow2 = scatterRoundRobin(
-      mPools.pwdSned,
-      maleBuckets,
-      TARGET_PER_SEX,
-      1 % batchCount
-    );
-    const fOverflow2 = scatterRoundRobin(
-      fPools.pwdSned,
-      femaleBuckets,
-      TARGET_PER_SEX,
-      1 % batchCount
-    );
-
-    // Step C: Distribute remaining learners evenly up to 30 per sex
-    const mOverflow3 = scatterRoundRobin(
-      mPools.regular,
-      maleBuckets,
-      TARGET_PER_SEX,
-      0
-    );
-    const fOverflow3 = scatterRoundRobin(
-      fPools.regular,
-      femaleBuckets,
-      TARGET_PER_SEX,
-      0
-    );
-
-    // Step D: Combine per batch and fill any remaining slots up to 60 if one sex has < 30
-    const combinedBuckets: EnrollmentRecord[][] = Array.from(
-      { length: batchCount },
-      (_, idx) => [...maleBuckets[idx], ...femaleBuckets[idx]]
-    );
-
-    const remainingOverflow = [
-      ...mOverflow1,
-      ...mOverflow2,
-      ...mOverflow3,
-      ...fOverflow1,
-      ...fOverflow2,
-      ...fOverflow3,
-    ];
-    scatterRoundRobin(remainingOverflow, combinedBuckets, BATCH_SIZE, 0);
-
-    for (let idx = 0; idx < combinedBuckets.length; idx++) {
-      const batchStudents = combinedBuckets[idx].sort(
-        compareStudentsAlphabetically
-      );
-      tabs.push({
-        tabName: `Grade 7 - Batch ${idx + 1}`,
-        category: "Grade 7 Priority",
-        batchNumber: idx + 1,
-        totalCount: batchStudents.length,
-        maleCount: batchStudents.filter((s) => s.sex === "Male").length,
-        femaleCount: batchStudents.filter((s) => s.sex === "Female").length,
-        students: batchStudents,
-      });
-    }
-  }
-
-  // 2. Transferees across Grades 7-10 (Public & Private School clearly indicated)
-  const transferees = allRecords
-    .filter((r) => r.student_type === "Transferee")
-    .sort((a, b) => {
-      const gDiff = gradeRank(a.grade_level) - gradeRank(b.grade_level);
-      if (gDiff !== 0) return gDiff;
-      const oDiff = a.origin_school_type.localeCompare(b.origin_school_type);
-      if (oDiff !== 0) return oDiff;
-      return compareStudentsAlphabetically(a, b);
-    });
-
-  for (
-    let i = 0, batchNum = 1;
-    i < transferees.length;
-    i += BATCH_SIZE, batchNum++
-  ) {
-    const slice = transferees.slice(i, i + BATCH_SIZE);
-    tabs.push({
-      tabName: `Transferees - Batch ${batchNum}`,
-      category: "Transferees",
-      batchNumber: batchNum,
-      totalCount: slice.length,
-      maleCount: slice.filter((s) => s.sex === "Male").length,
-      femaleCount: slice.filter((s) => s.sex === "Female").length,
-      students: slice,
-    });
-  }
-
-  // 3. Continuing Grade 8-10 (non-transferees, if any)
+  // 2. Grades 8, 9, and 10 (each strictly separated into its own Grade batches)
   for (const grade of ["Grade 8", "Grade 9", "Grade 10"] as const) {
-    const group = allRecords
-      .filter((r) => r.grade_level === grade && r.student_type !== "Transferee")
-      .sort(compareStudentsAlphabetically);
-
-    for (
-      let i = 0, batchNum = 1;
-      i < group.length;
-      i += BATCH_SIZE, batchNum++
-    ) {
-      const slice = group.slice(i, i + BATCH_SIZE);
-      tabs.push({
-        tabName: `${grade} - Batch ${batchNum}`,
-        category: "Continuing Grade Level",
-        batchNumber: batchNum,
-        totalCount: slice.length,
-        maleCount: slice.filter((s) => s.sex === "Male").length,
-        femaleCount: slice.filter((s) => s.sex === "Female").length,
-        students: slice,
-      });
-    }
+    const group = allRecords.filter((r) => r.grade_level === grade);
+    tabs.push(
+      ...buildBalancedGradeBatches(group, grade, "Continuing Grade Level")
+    );
   }
 
   return tabs;

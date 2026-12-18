@@ -567,14 +567,14 @@ export default function RegistrarDashboard({
           )}
         </div>
 
-        {/* Panel 2: Transferee Tabs (Public vs. Private) */}
+        {/* Panel 2: Grades 8–10 Batches (Separated by Grade Level) */}
         <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
-          <div className="mb-2.5 flex items-center justify-between">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-              Transferee Tabs &amp; Origin
+              Grades 8–10 Batches
             </h3>
             <span className="text-[11px] font-semibold text-slate-500">
-              Public:{" "}
+              Transferees — Public:{" "}
               {
                 records.filter(
                   (r) =>
@@ -592,13 +592,15 @@ export default function RegistrarDashboard({
               }
             </span>
           </div>
-          {tabsSummary.filter((t) => t.category === "Transferees").length ===
-          0 ? (
-            <p className="text-xs text-slate-500">No transferee batches yet.</p>
+          {tabsSummary.filter((t) => t.category !== "Grade 7 Priority")
+            .length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No Grade 8–10 batches yet.
+            </p>
           ) : (
             <div className="space-y-2">
               {tabsSummary
-                .filter((t) => t.category === "Transferees")
+                .filter((t) => t.category !== "Grade 7 Priority")
                 .map((t) => (
                   <div
                     key={t.tabName}
