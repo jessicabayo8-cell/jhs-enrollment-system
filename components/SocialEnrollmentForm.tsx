@@ -500,9 +500,19 @@ export default function SocialEnrollmentForm({
                 </label>
                 <select
                   value={form.grade_level}
-                  onChange={(e) =>
-                    updateField("grade_level", e.target.value as GradeLevel)
-                  }
+                  onChange={(e) => {
+                    const nextGrade = e.target.value as GradeLevel;
+                    setForm((prev) => ({
+                      ...prev,
+                      grade_level: nextGrade,
+                      student_type:
+                        prev.student_type === "Transferee"
+                          ? "Transferee"
+                          : nextGrade === "Grade 7"
+                          ? "Incoming Grade 7"
+                          : "Continuing / Regular (eCD)",
+                    }));
+                  }}
                   className={inputClass}
                 >
                   <option value="Grade 7">Grade 7</option>
@@ -523,10 +533,20 @@ export default function SocialEnrollmentForm({
                   className={inputClass}
                 >
                   <option value="Incoming Grade 7">Incoming Grade 7</option>
+                  <option value="Continuing / Regular (eCD)">
+                    Continuing / Regular (Existing in School eCD)
+                  </option>
                   <option value="Transferee">Transferee</option>
                 </select>
               </div>
             </div>
+            {form.student_type === "Continuing / Regular (eCD)" && (
+              <p className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                <strong>Existing School eCD Learner (Grades 8–10):</strong> Your
+                record is already in the school&apos;s eCD masterlist. Submitting
+                this form confirms your enrollment for SY 2026–2027.
+              </p>
+            )}
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>

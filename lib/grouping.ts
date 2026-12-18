@@ -124,10 +124,13 @@ function scatterRoundRobin(
 function buildBalancedGradeBatches(
   students: EnrollmentRecord[],
   gradeLabel: EnrollmentRecord["grade_level"],
-  category: SpreadsheetTabGroup["category"]
+  category: SpreadsheetTabGroup["category"],
+  batchSize = BATCH_SIZE
 ): SpreadsheetTabGroup[] {
   if (students.length === 0) return [];
-  const batchCount = Math.ceil(students.length / BATCH_SIZE);
+  const safeBatchSize = Math.max(20, Math.min(250, Math.round(batchSize || BATCH_SIZE)));
+  const targetPerSex = Math.ceil(safeBatchSize / 2);
+  const batchCount = Math.ceil(students.length / safeBatchSize);
   const maleBuckets: EnrollmentRecord[][] = Array.from(
     { length: batchCount },
     () => []
@@ -158,13 +161,13 @@ function buildBalancedGradeBatches(
   const mOverflow1 = scatterRoundRobin(
     mPools.highAvg,
     maleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     0
   );
   const fOverflow1 = scatterRoundRobin(
     fPools.highAvg,
     femaleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     0
   );
 
@@ -172,31 +175,31 @@ function buildBalancedGradeBatches(
   const mOverflow2 = scatterRoundRobin(
     mPools.pwdSned,
     maleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     1 % batchCount
   );
   const fOverflow2 = scatterRoundRobin(
     fPools.pwdSned,
     femaleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     1 % batchCount
   );
 
-  // Step C: Distribute remaining learners evenly up to 30 per sex
+  // Step C: Distribute remaining learners evenly
   const mOverflow3 = scatterRoundRobin(
     mPools.regular,
     maleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     0
   );
   const fOverflow3 = scatterRoundRobin(
     fPools.regular,
     femaleBuckets,
-    TARGET_PER_SEX,
+    targetPerSex,
     0
   );
 
-  // Step D: Combine per batch and fill any remaining slots up to 60 if one sex has < 30
+  // Step D: Combine per batch and fill any remaining slots up to safeBatchSize
   const combinedBuckets: EnrollmentRecord[][] = Array.from(
     { length: batchCount },
     (_, idx) => [...maleBuckets[idx], ...femaleBuckets[idx]]
@@ -210,7 +213,7 @@ function buildBalancedGradeBatches(
     ...fOverflow2,
     ...fOverflow3,
   ];
-  scatterRoundRobin(remainingOverflow, combinedBuckets, BATCH_SIZE, 0);
+  scatterRoundRobin(remainingOverflow, combinedBuckets, safeBatchSize, 0);
 
   return combinedBuckets.map((bucket, idx) => {
     const batchStudents = bucket.sort(compareStudentsAlphabetically);
@@ -218,6 +221,7 @@ function buildBalancedGradeBatches(
       tabName: `${gradeLabel} - Batch ${idx + 1}`,
       category,
       batchNumber: idx + 1,
+      batchCapacity: safeBatchSize,
       totalCount: batchStudents.length,
       maleCount: batchStudents.filter((s) => s.sex === "Male").length,
       femaleCount: batchStudents.filter((s) => s.sex === "Female").length,
@@ -228,28 +232,39 @@ function buildBalancedGradeBatches(
 
 /**
  * Groups students strictly by Grade Level (never mixing Grades 7, 8, 9, and 10)
- * into 60-student balanced batches:
+ * into flexible N-student balanced batches (default 60, configurable >60):
  * - Scatters students with General Average >= 88 evenly across batches of that grade.
  * - Scatters PWD / SNED learners evenly across batches of that grade.
- * - Targets balanced Male/Female split (30M / 30F) per 60-student batch.
+ * - Targets balanced Male/Female split per batch.
  * - Sorts every batch alphabetically by LAST NAME (tie-break FIRST/MIDDLE).
  */
 export function buildSpreadsheetTabGroups(
-  allRecords: EnrollmentRecord[]
+  allRecords: EnrollmentRecord[],
+  batchSize = BATCH_SIZE
 ): SpreadsheetTabGroup[] {
   const tabs: SpreadsheetTabGroup[] = [];
 
   // 1. Grade 7 (Priority: all Grade 7 students together, never mixed with Grades 8-10)
   const grade7Students = allRecords.filter((r) => r.grade_level === "Grade 7");
   tabs.push(
-    ...buildBalancedGradeBatches(grade7Students, "Grade 7", "Grade 7 Priority")
+    ...buildBalancedGradeBatches(
+      grade7Students,
+      "Grade 7",
+      "Grade 7 Priority",
+      batchSize
+    )
   );
 
   // 2. Grades 8, 9, and 10 (each strictly separated into its own Grade batches)
   for (const grade of ["Grade 8", "Grade 9", "Grade 10"] as const) {
     const group = allRecords.filter((r) => r.grade_level === grade);
     tabs.push(
-      ...buildBalancedGradeBatches(group, grade, "Continuing Grade Level")
+      ...buildBalancedGradeBatches(
+        group,
+        grade,
+        "Continuing Grade Level",
+        batchSize
+      )
     );
   }
 

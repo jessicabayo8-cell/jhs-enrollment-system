@@ -263,6 +263,9 @@ export default function StudentQrModal({ open, onClose }: StudentQrModalProps) {
                   className={inputClass}
                 >
                   <option value="Incoming Grade 7">Incoming Grade 7</option>
+                  <option value="Continuing / Regular (eCD)">
+                    Continuing / Regular (eCD)
+                  </option>
                   <option value="Transferee">Transferee</option>
                 </select>
               </div>

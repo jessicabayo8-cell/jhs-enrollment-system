@@ -104,10 +104,10 @@ const TOUR_STEPS: TourStep[] = [
     target: "grade-batch-switcher",
     title: "8. Filter by Grade Level (Grades 7–10) & Spot Unassigned Batches",
     desktopDescription:
-      "Use the Grade Level filter bar (All, Grade 7, Grade 8, Grade 9, Grade 10) to view batches per grade. Each batch pill shows Male/Female counts and whether it already has a Section (green) or is still Unassigned (amber).",
+      "Use the Grade Level filter bar (All, Grade 7, Grade 8, Grade 9, Grade 10) to view batches per grade. Need more than 60 students per section? Change 'Max / Section' (60, 65, 70, 75, 80+) anytime! Green pills already have a Section; amber pills are Unassigned.",
     mobileDescription:
-      "Tap Grade 7, 8, 9, or 10 to filter batches on your phone. Green pills already have a Section; amber pills still say Unassigned.",
-    tip: "Works for ALL grade levels (Grades 7–10) and Transferees!",
+      "Tap Grade 7, 8, 9, or 10 to filter batches on your phone. You can also adjust 'Max / Section' above 60 (e.g. 65, 70, 80) if Grade 7 sections exceed 60 students.",
+    tip: "Works for ALL grade levels (Grades 7–10), including Continuing / Regular (eCD) learners and Transferees!",
     requiredViewMode: "tabs",
   },
   {

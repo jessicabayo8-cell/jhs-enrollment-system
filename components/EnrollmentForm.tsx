@@ -126,7 +126,11 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           }
           if (
             d.student_type &&
-            ["Incoming Grade 7", "Transferee"].includes(d.student_type)
+            [
+              "Incoming Grade 7",
+              "Continuing / Regular (eCD)",
+              "Transferee",
+            ].includes(d.student_type)
           ) {
             updates.student_type = d.student_type as StudentType;
           }
@@ -169,7 +173,14 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
       updates.grade_level = grade;
     }
     const type = params.get("student_type") as StudentType | null;
-    if (type && ["Incoming Grade 7", "Transferee"].includes(type)) {
+    if (
+      type &&
+      [
+        "Incoming Grade 7",
+        "Continuing / Regular (eCD)",
+        "Transferee",
+      ].includes(type)
+    ) {
       updates.student_type = type;
     }
     const origin = params.get("origin_school_type") as OriginSchoolType | null;
@@ -653,9 +664,19 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                 <select
                   id="grade_level"
                   value={form.grade_level}
-                  onChange={(e) =>
-                    updateField("grade_level", e.target.value as GradeLevel)
-                  }
+                  onChange={(e) => {
+                    const nextGrade = e.target.value as GradeLevel;
+                    setForm((prev) => ({
+                      ...prev,
+                      grade_level: nextGrade,
+                      student_type:
+                        prev.student_type === "Transferee"
+                          ? "Transferee"
+                          : nextGrade === "Grade 7"
+                          ? "Incoming Grade 7"
+                          : "Continuing / Regular (eCD)",
+                    }));
+                  }}
                   className={inputClass}
                 >
                   <option value="Grade 7">Grade 7</option>
@@ -669,13 +690,17 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                 <label className={labelClass}>
                   STUDENT TYPE <span className="text-rose-600">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {(
-                    ["Incoming Grade 7", "Transferee"] as StudentType[]
+                    [
+                      "Incoming Grade 7",
+                      "Continuing / Regular (eCD)",
+                      "Transferee",
+                    ] as StudentType[]
                   ).map((type) => (
                     <label
                       key={type}
-                      className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-center text-xs font-semibold transition sm:text-sm ${
+                      className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-2.5 text-center text-xs font-semibold transition ${
                         form.student_type === type
                           ? "border-blue-600 bg-blue-50 text-blue-700"
                           : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -689,10 +714,20 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                         onChange={() => handleStudentTypeChange(type)}
                         className="sr-only"
                       />
-                      {type}
+                      {type === "Continuing / Regular (eCD)"
+                        ? "Regular / Existing (eCD)"
+                        : type}
                     </label>
                   ))}
                 </div>
+                {form.student_type === "Continuing / Regular (eCD)" && (
+                  <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                    <strong>Existing School eCD Learner:</strong> Your name is
+                    already in the school&apos;s eCD masterlist (Grades 8–10
+                    Regular). Submitting this form confirms &amp; updates your
+                    enrollment for SY 2026–2027.
+                  </p>
+                )}
               </div>
             </div>
 

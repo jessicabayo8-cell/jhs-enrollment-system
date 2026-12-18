@@ -46,6 +46,9 @@ export default function SpreadsheetTabsPanel({
   const [sectionInput, setSectionInput] = useState("");
   const [roomInput, setRoomInput] = useState("");
   const [assigningSection, setAssigningSection] = useState(false);
+  const [batchSize, setBatchSize] = useState<number>(60);
+  const [batchSizeInput, setBatchSizeInput] = useState<number>(60);
+  const [savingBatchSize, setSavingBatchSize] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [testingEmail, setTestingEmail] = useState(false);
 
@@ -65,6 +68,10 @@ export default function SpreadsheetTabsPanel({
         const loadedTabs: SpreadsheetTabGroup[] = data.tabs ?? [];
         setTabs(loadedTabs);
         setLastSync(data.lastSync ?? null);
+        if (typeof data.batchSize === "number") {
+          setBatchSize(data.batchSize);
+          setBatchSizeInput(data.batchSize);
+        }
         if (
           loadedTabs.length > 0 &&
           !loadedTabs.some((t) => t.tabName === selectedTabName)
@@ -195,6 +202,42 @@ export default function SpreadsheetTabsPanel({
     selectedGradeFilter === "All"
       ? tabs
       : tabs.filter((t) => t.tabName.includes(selectedGradeFilter));
+
+  const handleUpdateBatchSize = async (nextSize: number) => {
+    setSavingBatchSize(true);
+    try {
+      const res = await fetch("/api/tabs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchSize: nextSize }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Batch Size Error",
+          message: data.error || "Could not update batch size.",
+        });
+        return;
+      }
+      setBatchSize(data.batchSize);
+      setBatchSizeInput(data.batchSize);
+      setTabs(data.tabs ?? []);
+      toast({
+        type: "success",
+        title: `Section Capacity Set to ${data.batchSize}`,
+        message: `Batches regrouped (up to ${data.batchSize} students per section). Click 'Re-sort & Sync Drive / Sheets' to update Google Drive.`,
+      });
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to update section capacity.",
+      });
+    } finally {
+      setSavingBatchSize(false);
+    }
+  };
 
   const activeTab =
     filteredTabs.find((t) => t.tabName === selectedTabName) ??
@@ -516,7 +559,33 @@ export default function SpreadsheetTabsPanel({
               <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                 1. Choose Grade Level &amp; Batch (Grades 7–10)
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1">
+                  <span className="text-[11px] font-bold text-indigo-900">
+                    Max / Section:
+                  </span>
+                  <select
+                    value={batchSizeInput}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setBatchSizeInput(val);
+                      handleUpdateBatchSize(val);
+                    }}
+                    disabled={savingBatchSize}
+                    aria-label="Max students per section"
+                    className="rounded border border-indigo-300 bg-white px-2 py-0.5 text-xs font-bold text-indigo-950"
+                  >
+                    <option value={60}>60 (Default)</option>
+                    <option value={65}>65 students</option>
+                    <option value={70}>70 students</option>
+                    <option value={75}>75 students</option>
+                    <option value={80}>80 students</option>
+                    <option value={90}>90 students</option>
+                    <option value={100}>100 students</option>
+                    <option value={120}>120 students</option>
+                  </select>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
                 {(
                   ["All", "Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const
                 ).map((grade) => {
@@ -552,6 +621,7 @@ export default function SpreadsheetTabsPanel({
                     </button>
                   );
                 })}
+                </div>
               </div>
             </div>
 
@@ -586,7 +656,7 @@ export default function SpreadsheetTabsPanel({
                           : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      {tab.totalCount}/60 • {tab.maleCount}M/{tab.femaleCount}F
+                      {tab.totalCount}/{tab.batchCapacity ?? batchSize} • {tab.maleCount}M/{tab.femaleCount}F
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -644,7 +714,7 @@ export default function SpreadsheetTabsPanel({
                   >
                     {tabs.map((t) => (
                       <option key={t.tabName} value={t.tabName}>
-                        {t.tabName} ({t.totalCount}/60)
+                        {t.tabName} ({t.totalCount}/{t.batchCapacity ?? batchSize})
                       </option>
                     ))}
                   </select>
@@ -703,7 +773,7 @@ export default function SpreadsheetTabsPanel({
                     </span>
                   </h4>
                   <p className="text-xs text-slate-500">
-                    {activeTab.totalCount} of 60 slots filled •{" "}
+                    {activeTab.totalCount} of {activeTab.batchCapacity ?? batchSize} slots filled •{" "}
                     {activeTab.maleCount} Male, {activeTab.femaleCount} Female
                   </p>
                 </div>

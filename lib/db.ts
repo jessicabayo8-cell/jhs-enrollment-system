@@ -628,6 +628,21 @@ export function getEnrollmentStats(): EnrollmentStats {
   return stats;
 }
 
+export function getBatchSizeSetting(): number {
+  const raw = getAppSetting("batch_size");
+  const parsed = Number(raw);
+  if (Number.isFinite(parsed) && parsed >= 20 && parsed <= 250) {
+    return Math.round(parsed);
+  }
+  return 60;
+}
+
+export function setBatchSizeSetting(size: number): number {
+  const clamped = Math.max(20, Math.min(250, Math.round(Number(size) || 60)));
+  setAppSetting("batch_size", String(clamped));
+  return clamped;
+}
+
 export function upsertPhotoSession(
   sessionId: string,
   studentInfoJson: string,

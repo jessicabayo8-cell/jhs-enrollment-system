@@ -1,5 +1,10 @@
 import { after, NextRequest, NextResponse } from "next/server";
-import { createEnrollment, listEnrollments, updateEnrollment } from "@/lib/db";
+import {
+  createEnrollment,
+  getBatchSizeSetting,
+  listEnrollments,
+  updateEnrollment,
+} from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import { sendEnrollmentTicketEmail } from "@/lib/mailer";
 import {
@@ -131,7 +136,7 @@ export async function POST(request: NextRequest) {
     const created = createEnrollment(payload, "Sending email ticket...");
 
     const allNow = listEnrollments();
-    const tabGroups = buildSpreadsheetTabGroups(allNow);
+    const tabGroups = buildSpreadsheetTabGroups(allNow, getBatchSizeSetting());
     let assignedTab = created.assigned_tab;
     for (const group of tabGroups) {
       if (group.students.some((s) => s.id === created.id)) {

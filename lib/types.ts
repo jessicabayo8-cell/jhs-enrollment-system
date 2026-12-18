@@ -2,7 +2,10 @@ export type SexOption = "Male" | "Female";
 
 export type GradeLevel = "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10";
 
-export type StudentType = "Incoming Grade 7" | "Transferee";
+export type StudentType =
+  | "Incoming Grade 7"
+  | "Continuing / Regular (eCD)"
+  | "Transferee";
 
 export type OriginSchoolType = "Public School" | "Private School";
 
@@ -78,6 +81,7 @@ export interface SpreadsheetTabGroup {
   tabName: string;
   category: "Grade 7 Priority" | "Transferees" | "Continuing Grade Level";
   batchNumber: number;
+  batchCapacity?: number;
   totalCount: number;
   maleCount: number;
   femaleCount: number;

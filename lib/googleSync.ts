@@ -5,6 +5,7 @@ import { google } from "googleapis";
 import {
   createEnrollment,
   getAppSetting,
+  getBatchSizeSetting,
   listEnrollments,
   updateEnrollment,
 } from "./db";
@@ -360,6 +361,8 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
             student_type:
               row["STUDENT TYPE"] === "Transferee"
                 ? "Transferee"
+                : row["STUDENT TYPE"] === "Continuing / Regular (eCD)"
+                ? "Continuing / Regular (eCD)"
                 : "Incoming Grade 7",
             origin_school_type:
               row["ORIGIN SCHOOL"] === "Public School" ||
@@ -437,7 +440,8 @@ export async function syncEnrollmentDriveAndSheets(options?: {
     await restoreEnrollmentsIfEmpty(true);
   }
   const allRecords = listEnrollments();
-  const tabGroups = buildSpreadsheetTabGroups(allRecords);
+  const batchSize = getBatchSizeSetting();
+  const tabGroups = buildSpreadsheetTabGroups(allRecords, batchSize);
 
   // Persist assigned_tab for every student
   for (const group of tabGroups) {
@@ -564,6 +568,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
           targetTab: string;
           gradeLevel: string;
           lrn: string;
+          maxBatchSize?: number;
           headers: string[];
           row: string[];
         }
@@ -589,6 +594,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         targetTab: assignedTab,
         gradeLevel: singleTargetRecord.grade_level,
         lrn: singleTargetRecord.lrn,
+        maxBatchSize: batchSize,
         headers: Array.from(EXACT_SPREADSHEET_HEADERS),
         row: enrollmentToSpreadsheetRow(singleTargetRecord, assignedTab),
       };

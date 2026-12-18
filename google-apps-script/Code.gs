@@ -546,8 +546,9 @@ function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn) 
       break;
     }
     var lastRow = candidate.getLastRow();
-    // 1 header row + up to 60 student rows = 61 max rows
-    if (lastRow < 61) {
+    var maxRows = Number(up && up.maxBatchSize ? up.maxBatchSize : 60) + 1;
+    // 1 header row + up to maxBatchSize student rows
+    if (lastRow < maxRows) {
       targetSheet = candidate;
       assignedTabName = candidateName;
       break;

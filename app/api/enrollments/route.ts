@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession, verifyQrToken } from "@/lib/auth";
 import {
   createEnrollment,
+  getBatchSizeSetting,
   getEnrollmentStats,
   listEnrollments,
   updateEnrollment,
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     });
     const allRecords = listEnrollments();
     const stats = getEnrollmentStats();
-    const tabs = buildSpreadsheetTabGroups(allRecords);
+    const tabs = buildSpreadsheetTabGroups(allRecords, getBatchSizeSetting());
     const lastSync = getLastSyncState();
 
     return NextResponse.json({ enrollments: records, stats, tabs, lastSync });
@@ -167,7 +168,7 @@ export async function POST(request: NextRequest) {
 
     // Accurately assign the student's 60-student batch tab immediately
     const allNow = listEnrollments();
-    const tabGroups = buildSpreadsheetTabGroups(allNow);
+    const tabGroups = buildSpreadsheetTabGroups(allNow, getBatchSizeSetting());
     let assignedTab = created.assigned_tab;
     for (const group of tabGroups) {
       if (group.students.some((s) => s.id === created.id)) {

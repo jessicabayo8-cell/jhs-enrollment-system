@@ -1,7 +1,11 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { listEnrollments } from "@/lib/db";
+import {
+  getBatchSizeSetting,
+  listEnrollments,
+  setBatchSizeSetting,
+} from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import {
   getLastSyncState,
@@ -18,9 +22,10 @@ export async function GET() {
   try {
     await restoreEnrollmentsIfEmpty();
     const records = listEnrollments();
-    const tabs = buildSpreadsheetTabGroups(records);
+    const batchSize = getBatchSizeSetting();
+    const tabs = buildSpreadsheetTabGroups(records, batchSize);
     const lastSync = getLastSyncState();
-    return NextResponse.json({ tabs, lastSync });
+    return NextResponse.json({ tabs, lastSync, batchSize });
   } catch (error) {
     console.error("GET /api/tabs error:", error);
     return NextResponse.json(
@@ -37,11 +42,30 @@ export async function POST() {
   }
   try {
     const syncSummary = await syncEnrollmentDriveAndSheets();
-    const tabs = buildSpreadsheetTabGroups(listEnrollments());
-    return NextResponse.json({ tabs, syncSummary });
+    const batchSize = getBatchSizeSetting();
+    const tabs = buildSpreadsheetTabGroups(listEnrollments(), batchSize);
+    return NextResponse.json({ tabs, syncSummary, batchSize });
   } catch (error) {
     console.error("POST /api/tabs error:", error);
     const msg = error instanceof Error ? error.message : "Sync failed";
     return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  const session = await getAdminSession();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const body = (await request.json()) as { batchSize?: number };
+    const nextSize = setBatchSizeSetting(Number(body.batchSize ?? 60));
+    const tabs = buildSpreadsheetTabGroups(listEnrollments(), nextSize);
+    return NextResponse.json({ batchSize: nextSize, tabs });
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to update batch size." },
+      { status: 400 }
+    );
   }
 }
