@@ -464,7 +464,12 @@ export function updateEnrollment(
       updates.id_photo !== undefined ? updates.id_photo : existing.id_photo,
     status: resolvedStatus,
     email_status: updates.email_status ?? existing.email_status,
-    drive_photo_id: updates.drive_photo_id ?? existing.drive_photo_id,
+    drive_photo_id:
+      updates.drive_photo_id !== undefined
+        ? updates.drive_photo_id
+        : updates.id_photo !== undefined && updates.id_photo !== existing.id_photo
+        ? ""
+        : existing.drive_photo_id,
     drive_photo_url: updates.drive_photo_url ?? existing.drive_photo_url,
     drive_folder_id: updates.drive_folder_id ?? existing.drive_folder_id,
     assigned_tab: updates.assigned_tab ?? existing.assigned_tab,

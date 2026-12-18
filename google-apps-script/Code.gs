@@ -182,12 +182,15 @@ function doPost(e) {
     var ss = getOrCreateSpreadsheet(rootFolder, sheetName);
     var tabs = data.tabs || [];
 
-    // Ensure dedicated Grade 7, Grade 8, Grade 9, and Grade 10 folders exist
+    // Ensure dedicated Grade 7, Grade 8, Grade 9, and Grade 10 folders exist,
+    // plus SCHOOL ID/{Grade 7, Grade 8, Grade 9, Grade 10} for HD ID photos
     var gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
     var gradeFolderMap = {};
+    var schoolIdRootFolder = getOrCreateFolder(rootFolder, "SCHOOL ID");
     for (var g = 0; g < gradeLevels.length; g++) {
       var gradeName = gradeLevels[g];
       gradeFolderMap[gradeName] = getOrCreateFolder(rootFolder, gradeName);
+      getOrCreateFolder(schoolIdRootFolder, gradeName);
     }
 
     if (data.upsertStudent) {

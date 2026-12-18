@@ -60,6 +60,37 @@ function getTargetSubfolderName(record: EnrollmentRecord): string {
   return record.grade_level;
 }
 
+function formatOrdinal60(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th 60`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st 60`;
+    case 2:
+      return `${n}nd 60`;
+    case 3:
+      return `${n}rd 60`;
+    default:
+      return `${n}th 60`;
+  }
+}
+
+function getSchoolIdBatchFolder(
+  assignedTab: string,
+  record: EnrollmentRecord
+): string {
+  const match = assignedTab.match(/Batch\s*(\d+)/i);
+  const batchNum = match ? Math.max(1, Number(match[1])) : 1;
+  const label = `Batch ${batchNum} (${formatOrdinal60(batchNum)})`;
+  if (
+    record.student_type === "Transferee" ||
+    assignedTab.toLowerCase().includes("transferee")
+  ) {
+    return `Transferees - ${label}`;
+  }
+  return label;
+}
+
 function sanitizeFilename(input: string): string {
   return input.replace(/[^a-zA-Z0-9_-]/g, "_");
 }
@@ -394,20 +425,29 @@ export async function syncEnrollmentDriveAndSheets(options?: {
 
     for (const record of targetRecords) {
       const subPath = getTargetSubfolderName(record);
+      let resolvedTab = record.assigned_tab || "";
+      if (!resolvedTab) {
+        for (const g of tabGroups) {
+          if (g.students.some((s) => s.id === record.id)) {
+            resolvedTab = g.tabName;
+            break;
+          }
+        }
+      }
       if (record.id_photo && !record.drive_photo_id.startsWith("gdrive:")) {
         const buf = dataUrlToBuffer(record.id_photo);
         if (buf) {
+          const batchFolder = getSchoolIdBatchFolder(resolvedTab, record);
+          const photoFolder = `SCHOOL ID/${record.grade_level}/${batchFolder}`;
           filesPayload.push({
             recordId: record.id,
             kind: "photo",
-            folderPath: `${subPath}/ID Photos`,
-            filename: `${record.lrn}_${sanitizeFilename(
-              record.last_name
-            )}_${sanitizeFilename(record.first_name)}.jpg`,
+            folderPath: photoFolder,
+            filename: `${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`,
             mimeType: "image/jpeg",
             base64: buf.toString("base64"),
           });
-          foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${subPath}/ID Photos`);
+          foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${photoFolder}`);
         }
       }
 
