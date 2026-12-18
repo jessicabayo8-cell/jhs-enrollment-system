@@ -352,6 +352,10 @@ export default function AdminEditModal({
                   Continuing / Regular (eCD)
                 </option>
                 <option value="Transferee">Transferee</option>
+                <option value="Balik-Aral">Balik-Aral</option>
+                <option value="Open High School Program (OHSP)">
+                  Open High School Program (OHSP)
+                </option>
               </select>
             </div>
             <div>

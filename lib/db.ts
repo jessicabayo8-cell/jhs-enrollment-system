@@ -210,7 +210,8 @@ export function createEnrollment(
   );
   const initialStatus: EnrollmentStatus =
     payload.status ??
-    (payload.registration_source === "Official FB Post Link"
+    (payload.registration_source === "Official FB Post Link" ||
+    payload.student_type === "Open High School Program (OHSP)"
       ? "Pending"
       : hasMissingDocs
       ? "Temporarily Enrolled"

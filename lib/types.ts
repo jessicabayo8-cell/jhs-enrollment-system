@@ -5,7 +5,9 @@ export type GradeLevel = "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10";
 export type StudentType =
   | "Incoming Grade 7"
   | "Continuing / Regular (eCD)"
-  | "Transferee";
+  | "Transferee"
+  | "Balik-Aral"
+  | "Open High School Program (OHSP)";
 
 export type OriginSchoolType = "Public School" | "Private School";
 

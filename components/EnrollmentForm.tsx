@@ -131,6 +131,8 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
               "Incoming Grade 7",
               "Continuing / Regular (eCD)",
               "Transferee",
+              "Balik-Aral",
+              "Open High School Program (OHSP)",
             ].includes(d.student_type)
           ) {
             updates.student_type = d.student_type as StudentType;
@@ -180,6 +182,8 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
         "Incoming Grade 7",
         "Continuing / Regular (eCD)",
         "Transferee",
+        "Balik-Aral",
+        "Open High School Program (OHSP)",
       ].includes(type)
     ) {
       updates.student_type = type;
@@ -671,8 +675,11 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                       ...prev,
                       grade_level: nextGrade,
                       student_type:
-                        prev.student_type === "Transferee"
-                          ? "Transferee"
+                        prev.student_type === "Transferee" ||
+                        prev.student_type === "Balik-Aral" ||
+                        prev.student_type ===
+                          "Open High School Program (OHSP)"
+                          ? prev.student_type
                           : nextGrade === "Grade 7"
                           ? "Incoming Grade 7"
                           : "Continuing / Regular (eCD)",
@@ -691,12 +698,14 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                 <label className={labelClass}>
                   STUDENT TYPE <span className="text-rose-600">*</span>
                 </label>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {(
                     [
                       "Incoming Grade 7",
                       "Continuing / Regular (eCD)",
                       "Transferee",
+                      "Balik-Aral",
+                      "Open High School Program (OHSP)",
                     ] as StudentType[]
                   ).map((type) => (
                     <label
@@ -717,6 +726,8 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                       />
                       {type === "Continuing / Regular (eCD)"
                         ? "Regular / Existing (eCD)"
+                        : type === "Open High School Program (OHSP)"
+                        ? "Open High School (OHSP)"
                         : type}
                     </label>
                   ))}
@@ -727,6 +738,22 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                     already in the school&apos;s eCD masterlist (Grades 8–10
                     Regular). Submitting this form confirms &amp; updates your
                     enrollment for SY 2027–2028.
+                  </p>
+                )}
+                {form.student_type === "Balik-Aral" && (
+                  <p className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-900">
+                    <strong>Balik-Aral Learner:</strong> Balik-Aral applicants
+                    must enroll at school using this form and present available
+                    credentials to the Enrollment Officer / Registrar.
+                  </p>
+                )}
+                {form.student_type === "Open High School Program (OHSP)" && (
+                  <p className="mt-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-medium text-purple-900">
+                    <strong>Open High School Program (OHSP) — For Interview:</strong>{" "}
+                    Applicants under OHSP will be marked as{" "}
+                    <strong>Pending</strong> until the Guidance Office / OHSP
+                    Coordinator completes your interview and confirms
+                    eligibility.
                   </p>
                 )}
               </div>

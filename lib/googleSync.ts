@@ -363,6 +363,10 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
                 ? "Transferee"
                 : row["STUDENT TYPE"] === "Continuing / Regular (eCD)"
                 ? "Continuing / Regular (eCD)"
+                : row["STUDENT TYPE"] === "Balik-Aral"
+                ? "Balik-Aral"
+                : row["STUDENT TYPE"] === "Open High School Program (OHSP)"
+                ? "Open High School Program (OHSP)"
                 : "Incoming Grade 7",
             origin_school_type:
               row["ORIGIN SCHOOL"] === "Public School" ||

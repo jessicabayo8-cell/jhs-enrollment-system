@@ -967,6 +967,10 @@ export default function RegistrarDashboard({
                 Continuing / Regular (eCD)
               </option>
               <option value="Transferee">Transferee</option>
+              <option value="Balik-Aral">Balik-Aral</option>
+              <option value="Open High School Program (OHSP)">
+                Open High School Program (OHSP)
+              </option>
             </select>
 
             <select
@@ -1526,6 +1530,13 @@ export default function RegistrarDashboard({
                                         </option>
                                         <option value="Pending">Pending</option>
                                       </select>
+                                      {r.student_type ===
+                                        "Open High School Program (OHSP)" &&
+                                        r.status === "Pending" && (
+                                          <span className="mt-0.5 inline-flex items-center rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                                            OHSP • For Interview
+                                          </span>
+                                        )}
                                       {r.registration_source ===
                                         "Official FB Post Link" && (
                                         <span className="mt-0.5 inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800">
