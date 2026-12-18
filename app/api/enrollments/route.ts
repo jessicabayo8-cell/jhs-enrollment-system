@@ -14,6 +14,7 @@ import {
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
+import { fetchSpecialProgramsUnlocked } from "@/lib/specialPrograms";
 import type { EnrollmentFormPayload } from "@/lib/types";
 
 export async function GET(request: NextRequest) {
@@ -102,6 +103,22 @@ export async function POST(request: NextRequest) {
         { error: "Please provide a valid Guardian Email address." },
         { status: 400 }
       );
+    }
+
+    if (
+      body.student_type === "Balik-Aral" ||
+      body.student_type === "Open High School Program (OHSP)"
+    ) {
+      const unlocked = await fetchSpecialProgramsUnlocked();
+      if (!unlocked) {
+        return NextResponse.json(
+          {
+            error:
+              "Balik-Aral and Open High School Program (OHSP) are currently locked. Please ask an Administrator to unlock them.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     if (

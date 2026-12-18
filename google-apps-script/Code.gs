@@ -30,6 +30,15 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Action 0c: Persist Balik-Aral & OHSP lock/unlock state across serverless instances
+    if (data.action === "set_special_programs_lock") {
+      var propsLock = PropertiesService.getScriptProperties();
+      propsLock.setProperty("specialProgramsUnlocked", data.unlocked ? "1" : "0");
+      return ContentService.createTextOutput(
+        JSON.stringify({ ok: true, unlocked: Boolean(data.unlocked) })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
     // Action 0b: Store temporary HD Photo Op session image (30-min chunked cache) for cross-device sync
     if (data.action === "save_photo_session") {
       var cache = CacheService.getScriptCache();
@@ -312,6 +321,16 @@ function doGet(e) {
           ok: true,
           adminPasswordHash: props.getProperty("adminPasswordHash") || "",
           adminSessionVersion: props.getProperty("adminSessionVersion") || "",
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (e && e.parameter && e.parameter.action === "get_special_programs_lock") {
+      var propsLockGet = PropertiesService.getScriptProperties();
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          ok: true,
+          unlocked: propsLockGet.getProperty("specialProgramsUnlocked") === "1",
         })
       ).setMimeType(ContentService.MimeType.JSON);
     }

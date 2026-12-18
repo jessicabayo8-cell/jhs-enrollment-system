@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileWarning,
   Loader2,
+  Lock,
   Mail,
   MapPin,
   QrCode,
@@ -75,6 +76,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
   const [qrExpiresAt, setQrExpiresAt] = useState<string | null>(null);
   const [qrBlockedMessage, setQrBlockedMessage] = useState<string | null>(null);
   const [verifyingQr, setVerifyingQr] = useState(false);
+  const [specialProgramsUnlocked, setSpecialProgramsUnlocked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +87,29 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    fetch("/api/settings/special-programs")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.unlocked === "boolean") {
+          setSpecialProgramsUnlocked(d.unlocked);
+          if (!d.unlocked) {
+            setForm((prev) =>
+              prev.student_type === "Balik-Aral" ||
+              prev.student_type === "Open High School Program (OHSP)"
+                ? {
+                    ...prev,
+                    student_type:
+                      prev.grade_level === "Grade 7"
+                        ? "Incoming Grade 7"
+                        : "Continuing / Regular (eCD)",
+                  }
+                : prev
+            );
+          }
+        }
+      })
+      .catch(() => {});
+
     const saved = loadFormDraft<EnrollmentFormPayload>(DRAFT_KEY);
     if (saved) {
       setForm((prev) => ({ ...prev, ...saved }));
@@ -707,30 +732,55 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                       "Balik-Aral",
                       "Open High School Program (OHSP)",
                     ] as StudentType[]
-                  ).map((type) => (
-                    <label
-                      key={type}
-                      className={`flex cursor-pointer items-center justify-center rounded-lg border px-2.5 py-2.5 text-center text-xs font-semibold transition ${
-                        form.student_type === type
-                          ? "border-blue-600 bg-blue-50 text-blue-700"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="student_type"
-                        value={type}
-                        checked={form.student_type === type}
-                        onChange={() => handleStudentTypeChange(type)}
-                        className="sr-only"
-                      />
-                      {type === "Continuing / Regular (eCD)"
-                        ? "Regular / Existing (eCD)"
-                        : type === "Open High School Program (OHSP)"
-                        ? "Open High School (OHSP)"
-                        : type}
-                    </label>
-                  ))}
+                  ).map((type) => {
+                    const isSpecial =
+                      type === "Balik-Aral" ||
+                      type === "Open High School Program (OHSP)";
+                    const isLocked = isSpecial && !specialProgramsUnlocked;
+                    return (
+                      <label
+                        key={type}
+                        onClick={(e) => {
+                          if (isLocked) {
+                            e.preventDefault();
+                            toast({
+                              type: "warning",
+                              title: "Locked by Administrator",
+                              message:
+                                "Balik-Aral and Open High School (OHSP) are locked until unlocked by an Admin.",
+                            });
+                          }
+                        }}
+                        className={`flex items-center justify-center gap-1 rounded-lg border px-2.5 py-2.5 text-center text-xs font-semibold transition ${
+                          isLocked
+                            ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-75"
+                            : form.student_type === type
+                            ? "cursor-pointer border-blue-600 bg-blue-50 text-blue-700"
+                            : "cursor-pointer border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="student_type"
+                          value={type}
+                          disabled={isLocked}
+                          checked={form.student_type === type}
+                          onChange={() => {
+                            if (!isLocked) handleStudentTypeChange(type);
+                          }}
+                          className="sr-only"
+                        />
+                        {isLocked && <Lock className="h-3 w-3 shrink-0" />}
+                        <span>
+                          {type === "Continuing / Regular (eCD)"
+                            ? "Regular / Existing (eCD)"
+                            : type === "Open High School Program (OHSP)"
+                            ? "Open High School (OHSP)"
+                            : type}
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
                 {form.student_type === "Continuing / Regular (eCD)" && (
                   <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">

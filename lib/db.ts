@@ -653,6 +653,15 @@ export function setBatchSizeSetting(size: number): number {
   return clamped;
 }
 
+export function getSpecialProgramsUnlocked(): boolean {
+  return getAppSetting("special_programs_unlocked") === "1";
+}
+
+export function setSpecialProgramsUnlocked(unlocked: boolean): boolean {
+  setAppSetting("special_programs_unlocked", unlocked ? "1" : "0");
+  return unlocked;
+}
+
 export function upsertPhotoSession(
   sessionId: string,
   studentInfoJson: string,

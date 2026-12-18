@@ -20,12 +20,14 @@ import {
   KeyRound,
   Link2,
   Loader2,
+  Lock,
   Pencil,
   QrCode,
   Search,
   ShieldCheck,
   Table2,
   Trash2,
+  Unlock,
   User,
   Users,
   X,
@@ -86,6 +88,8 @@ export default function RegistrarDashboard({
   } | null>(null);
   const [devPassModalOpen, setDevPassModalOpen] = useState(false);
   const [devInfoModalOpen, setDevInfoModalOpen] = useState(false);
+  const [specialProgramsUnlocked, setSpecialProgramsUnlocked] = useState(false);
+  const [togglingSpecialLock, setTogglingSpecialLock] = useState(false);
   const [newAdminPass, setNewAdminPass] = useState("");
   const [confirmAdminPass, setConfirmAdminPass] = useState("");
   const [savingAdminPass, setSavingAdminPass] = useState(false);
@@ -204,6 +208,56 @@ export default function RegistrarDashboard({
     }, 180);
     return () => clearTimeout(timer);
   }, [fetchDashboard, refreshTrigger]);
+
+  useEffect(() => {
+    fetch("/api/settings/special-programs")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.unlocked === "boolean") {
+          setSpecialProgramsUnlocked(d.unlocked);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleSpecialProgramsLock = async () => {
+    setTogglingSpecialLock(true);
+    const nextUnlocked = !specialProgramsUnlocked;
+    try {
+      const res = await fetch("/api/settings/special-programs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unlocked: nextUnlocked }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Lock Update Failed",
+          message: data.error || "Could not update lock setting.",
+        });
+        return;
+      }
+      setSpecialProgramsUnlocked(Boolean(data.unlocked));
+      toast({
+        type: data.unlocked ? "success" : "info",
+        title: data.unlocked
+          ? "Balik-Aral & OHSP Unlocked"
+          : "Balik-Aral & OHSP Locked",
+        message: data.unlocked
+          ? "Parents and students can now select Balik-Aral and Open High School (OHSP)."
+          : "Balik-Aral and Open High School (OHSP) are now locked on all public forms.",
+      });
+    } catch {
+      toast({
+        type: "error",
+        title: "Network Error",
+        message: "Failed to toggle Balik-Aral & OHSP lock.",
+      });
+    } finally {
+      setTogglingSpecialLock(false);
+    }
+  };
 
   // Silent background refresh when returning to the tab (no loading spinner)
   useEffect(() => {
@@ -906,6 +960,26 @@ export default function RegistrarDashboard({
               Change Admin Password
             </button>
           )}
+          <button
+            type="button"
+            disabled={togglingSpecialLock}
+            onClick={handleToggleSpecialProgramsLock}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold shadow-xs transition sm:text-sm ${
+              specialProgramsUnlocked
+                ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            }`}
+            title="Lock or unlock Balik-Aral and Open High School Program (OHSP) on all enrollment forms"
+          >
+            {specialProgramsUnlocked ? (
+              <Unlock className="h-4 w-4 text-emerald-700" />
+            ) : (
+              <Lock className="h-4 w-4 text-amber-700" />
+            )}
+            {specialProgramsUnlocked
+              ? "Balik-Aral & OHSP: Unlocked"
+              : "Unlock Balik-Aral & OHSP"}
+          </button>
           <button
             type="button"
             onClick={() => setQrModalOpen(true)}

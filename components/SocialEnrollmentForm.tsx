@@ -80,10 +80,34 @@ export default function SocialEnrollmentForm({
   const [form, setForm] = useState<EnrollmentFormPayload>(INITIAL_SOCIAL_FORM);
   const [hasPsaPage2, setHasPsaPage2] = useState(false);
   const draftReadyRef = useRef(false);
+  const [specialProgramsUnlocked, setSpecialProgramsUnlocked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    fetch("/api/settings/special-programs")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.unlocked === "boolean") {
+          setSpecialProgramsUnlocked(d.unlocked);
+          if (!d.unlocked) {
+            setForm((prev) =>
+              prev.student_type === "Balik-Aral" ||
+              prev.student_type === "Open High School Program (OHSP)"
+                ? {
+                    ...prev,
+                    student_type:
+                      prev.grade_level === "Grade 7"
+                        ? "Incoming Grade 7"
+                        : "Continuing / Regular (eCD)",
+                  }
+                : prev
+            );
+          }
+        }
+      })
+      .catch(() => {});
+
     const saved = loadFormDraft<{
       form?: Partial<EnrollmentFormPayload>;
       hasPsaPage2?: boolean;
@@ -538,6 +562,19 @@ export default function SocialEnrollmentForm({
                     Continuing / Regular (Existing in School eCD)
                   </option>
                   <option value="Transferee">Transferee</option>
+                  <option
+                    value="Balik-Aral"
+                    disabled={!specialProgramsUnlocked}
+                  >
+                    Balik-Aral{!specialProgramsUnlocked ? " (Locked — Admin Only)" : ""}
+                  </option>
+                  <option
+                    value="Open High School Program (OHSP)"
+                    disabled={!specialProgramsUnlocked}
+                  >
+                    Open High School Program (OHSP)
+                    {!specialProgramsUnlocked ? " (Locked — Admin Only)" : ""}
+                  </option>
                 </select>
               </div>
             </div>
