@@ -368,6 +368,15 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
         const driveTab = row["ASSIGNED TAB"] || "";
         const driveEmailStatus = row["EMAIL STATUS"] || "";
 
+        const driveEmailResolved =
+          Boolean(driveEmailStatus) &&
+          !driveEmailStatus.toLowerCase().includes("sending");
+        const localEmailSending = localRec.email_status
+          .toLowerCase()
+          .includes("sending");
+        const emailNeedsSync =
+          driveEmailResolved && localRec.email_status !== driveEmailStatus;
+
         if (
           localRec.status !== driveStatus ||
           localRec.missing_psa !== driveMissingPsa ||
@@ -376,7 +385,8 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
           (driveSection && localRec.section !== driveSection) ||
           (driveRoom && localRec.room_number !== driveRoom) ||
           (driveTab && localRec.assigned_tab !== driveTab) ||
-          (drivePhoto && !localRec.drive_photo_url)
+          (drivePhoto && !localRec.drive_photo_url) ||
+          emailNeedsSync
         ) {
           updateEnrollment(localRec.id, {
             status: driveStatus,
@@ -389,7 +399,10 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
             room_number: driveRoom || localRec.room_number,
             assigned_tab: driveTab || localRec.assigned_tab,
             drive_photo_url: drivePhoto || localRec.drive_photo_url,
-            email_status: driveEmailStatus || localRec.email_status,
+            email_status:
+              driveEmailResolved || localEmailSending
+                ? driveEmailStatus || localRec.email_status
+                : localRec.email_status,
           });
           restored++;
         }
