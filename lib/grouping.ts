@@ -230,9 +230,22 @@ function buildBalancedGradeBatches(
   });
 }
 
+export type GradeBatchSizeInput =
+  | number
+  | Partial<Record<EnrollmentRecord["grade_level"], number>>;
+
+function resolveGradeBatchSize(
+  input: GradeBatchSizeInput | undefined,
+  grade: EnrollmentRecord["grade_level"]
+): number {
+  if (typeof input === "number") return input;
+  if (input && typeof input[grade] === "number") return input[grade]!;
+  return BATCH_SIZE;
+}
+
 /**
  * Groups students strictly by Grade Level (never mixing Grades 7, 8, 9, and 10)
- * into flexible N-student balanced batches (default 60, configurable >60):
+ * into flexible N-student balanced batches (supports <60 or >60 per grade level):
  * - Scatters students with General Average >= 88 evenly across batches of that grade.
  * - Scatters PWD / SNED learners evenly across batches of that grade.
  * - Targets balanced Male/Female split per batch.
@@ -240,7 +253,7 @@ function buildBalancedGradeBatches(
  */
 export function buildSpreadsheetTabGroups(
   allRecords: EnrollmentRecord[],
-  batchSize = BATCH_SIZE
+  batchSizeOrMap: GradeBatchSizeInput = BATCH_SIZE
 ): SpreadsheetTabGroup[] {
   const tabs: SpreadsheetTabGroup[] = [];
 
@@ -251,7 +264,7 @@ export function buildSpreadsheetTabGroups(
       grade7Students,
       "Grade 7",
       "Grade 7 Priority",
-      batchSize
+      resolveGradeBatchSize(batchSizeOrMap, "Grade 7")
     )
   );
 
@@ -263,7 +276,7 @@ export function buildSpreadsheetTabGroups(
         group,
         grade,
         "Continuing Grade Level",
-        batchSize
+        resolveGradeBatchSize(batchSizeOrMap, grade)
       )
     );
   }

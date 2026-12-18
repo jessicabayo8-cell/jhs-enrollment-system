@@ -5,7 +5,7 @@ import { google } from "googleapis";
 import {
   createEnrollment,
   getAppSetting,
-  getBatchSizeSetting,
+  getGradeBatchSizesSetting,
   listEnrollments,
   updateEnrollment,
 } from "./db";
@@ -515,8 +515,8 @@ export async function syncEnrollmentDriveAndSheets(options?: {
     await restoreEnrollmentsIfEmpty(true);
   }
   const allRecords = listEnrollments();
-  const batchSize = getBatchSizeSetting();
-  const tabGroups = buildSpreadsheetTabGroups(allRecords, batchSize);
+  const gradeBatchSizes = getGradeBatchSizesSetting();
+  const tabGroups = buildSpreadsheetTabGroups(allRecords, gradeBatchSizes);
 
   // Persist assigned_tab for every student
   for (const group of tabGroups) {
@@ -667,11 +667,13 @@ export async function syncEnrollmentDriveAndSheets(options?: {
             ? `Transferees - ${singleTargetRecord.grade_level} (${singleTargetRecord.origin_school_type || "Public School"}) - Batch 1`
             : `${singleTargetRecord.grade_level} - Batch 1`;
       }
+      const gradeCap =
+        gradeBatchSizes[singleTargetRecord.grade_level] ?? 60;
       upsertStudentPayload = {
         targetTab: assignedTab,
         gradeLevel: singleTargetRecord.grade_level,
         lrn: singleTargetRecord.lrn,
-        maxBatchSize: batchSize,
+        maxBatchSize: gradeCap,
         headers: Array.from(EXACT_SPREADSHEET_HEADERS),
         row: enrollmentToSpreadsheetRow(singleTargetRecord, assignedTab),
       };

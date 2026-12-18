@@ -1,7 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
-  getBatchSizeSetting,
+  getGradeBatchSizesSetting,
   listEnrollments,
   updateEnrollment,
 } from "@/lib/db";
@@ -40,7 +40,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const tabs = buildSpreadsheetTabGroups(listEnrollments(), getBatchSizeSetting());
+    const tabs = buildSpreadsheetTabGroups(
+      listEnrollments(),
+      getGradeBatchSizesSetting()
+    );
     const target = tabs.find((t) => t.tabName === tabName);
     if (!target) {
       return NextResponse.json(

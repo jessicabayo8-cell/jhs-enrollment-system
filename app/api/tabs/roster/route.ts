@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { getAdminSession } from "@/lib/auth";
-import { getBatchSizeSetting, listEnrollments } from "@/lib/db";
+import { getGradeBatchSizesSetting, listEnrollments } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import { generateBatchRosterDocx } from "@/lib/docxGenerators";
 import { restoreEnrollmentsIfEmpty } from "@/lib/googleSync";
@@ -26,7 +26,10 @@ export async function GET(request: NextRequest) {
 
   await restoreEnrollmentsIfEmpty(true);
 
-  const tabs = buildSpreadsheetTabGroups(listEnrollments(), getBatchSizeSetting());
+  const tabs = buildSpreadsheetTabGroups(
+    listEnrollments(),
+    getGradeBatchSizesSetting()
+  );
   const target = tabs.find((t) => t.tabName === tabName);
   if (!target) {
     return NextResponse.json(

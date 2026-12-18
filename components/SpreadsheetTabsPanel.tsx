@@ -47,7 +47,15 @@ export default function SpreadsheetTabsPanel({
   const [roomInput, setRoomInput] = useState("");
   const [assigningSection, setAssigningSection] = useState(false);
   const [batchSize, setBatchSize] = useState<number>(60);
-  const [batchSizeInput, setBatchSizeInput] = useState<number>(60);
+  const [gradeBatchSizes, setGradeBatchSizes] = useState<
+    Record<"Grade 7" | "Grade 8" | "Grade 9" | "Grade 10", number>
+  >({
+    "Grade 7": 60,
+    "Grade 8": 60,
+    "Grade 9": 60,
+    "Grade 10": 60,
+  });
+  const [customCapInput, setCustomCapInput] = useState<string>("60");
   const [savingBatchSize, setSavingBatchSize] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [testingEmail, setTestingEmail] = useState(false);
@@ -70,7 +78,9 @@ export default function SpreadsheetTabsPanel({
         setLastSync(data.lastSync ?? null);
         if (typeof data.batchSize === "number") {
           setBatchSize(data.batchSize);
-          setBatchSizeInput(data.batchSize);
+        }
+        if (data.gradeBatchSizes) {
+          setGradeBatchSizes(data.gradeBatchSizes);
         }
         if (
           loadedTabs.length > 0 &&
@@ -203,13 +213,26 @@ export default function SpreadsheetTabsPanel({
       ? tabs
       : tabs.filter((t) => t.tabName.includes(selectedGradeFilter));
 
-  const handleUpdateBatchSize = async (nextSize: number) => {
+  const activeTargetCap =
+    selectedGradeFilter === "All"
+      ? batchSize
+      : gradeBatchSizes[selectedGradeFilter];
+
+  useEffect(() => {
+    setCustomCapInput(String(activeTargetCap));
+  }, [activeTargetCap]);
+
+  const handleUpdateBatchSize = async (
+    nextSize: number,
+    targetGrade: "All" | "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10" = selectedGradeFilter
+  ) => {
+    const clamped = Math.max(20, Math.min(250, Math.round(Number(nextSize) || 60)));
     setSavingBatchSize(true);
     try {
       const res = await fetch("/api/tabs", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batchSize: nextSize }),
+        body: JSON.stringify({ batchSize: clamped, grade: targetGrade }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -220,13 +243,13 @@ export default function SpreadsheetTabsPanel({
         });
         return;
       }
-      setBatchSize(data.batchSize);
-      setBatchSizeInput(data.batchSize);
+      if (typeof data.batchSize === "number") setBatchSize(data.batchSize);
+      if (data.gradeBatchSizes) setGradeBatchSizes(data.gradeBatchSizes);
       setTabs(data.tabs ?? []);
       toast({
         type: "success",
-        title: `Section Capacity Set to ${data.batchSize}`,
-        message: `Batches regrouped (up to ${data.batchSize} students per section). Click 'Re-sort & Sync Drive / Sheets' to update Google Drive.`,
+        title: `${targetGrade === "All" ? "All Grades" : targetGrade} Capacity Set to ${clamped}`,
+        message: `Balanced up to ${clamped} students per section (supports <60 or >60). Click 'Re-sort & Sync Drive / Sheets' to update Google Drive.`,
       });
     } catch {
       toast({
@@ -555,34 +578,86 @@ export default function SpreadsheetTabsPanel({
             data-tour="grade-batch-switcher"
             className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5"
           >
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                1. Choose Grade Level &amp; Batch (Grades 7–10)
-              </span>
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 sm:justify-start">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                  1. Choose Grade Level &amp; Batch (Grades 7–10)
+                </span>
+                <p className="text-[11px] text-slate-500">
+                  Flexible capacity (<strong className="text-slate-700">&lt;60 or &gt;60</strong>) per grade level — learners are evenly balanced across sections.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5">
                 <span className="text-[11px] font-bold text-indigo-900">
-                  Max / Section:
+                  Max / Section ({selectedGradeFilter === "All" ? "All Grades" : selectedGradeFilter}):
                 </span>
                 <select
-                  value={batchSizeInput}
+                  value={
+                    [35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 120].includes(
+                      activeTargetCap
+                    )
+                      ? activeTargetCap
+                      : "custom"
+                  }
                   onChange={(e) => {
+                    if (e.target.value === "custom") return;
                     const val = Number(e.target.value);
-                    setBatchSizeInput(val);
-                    handleUpdateBatchSize(val);
+                    setCustomCapInput(String(val));
+                    handleUpdateBatchSize(val, selectedGradeFilter);
                   }}
                   disabled={savingBatchSize}
                   aria-label="Max students per section"
                   className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-xs font-bold text-indigo-950"
                 >
-                  <option value={60}>60 (Default)</option>
-                  <option value={65}>65 students</option>
-                  <option value={70}>70 students</option>
-                  <option value={75}>75 students</option>
-                  <option value={80}>80 students</option>
-                  <option value={90}>90 students</option>
-                  <option value={100}>100 students</option>
-                  <option value={120}>120 students</option>
+                  <optgroup label="Lower than 60">
+                    <option value={35}>35 students</option>
+                    <option value={40}>40 students</option>
+                    <option value={45}>45 students</option>
+                    <option value={50}>50 students</option>
+                    <option value={55}>55 students</option>
+                  </optgroup>
+                  <optgroup label="Standard">
+                    <option value={60}>60 (Default)</option>
+                  </optgroup>
+                  <optgroup label="Higher than 60">
+                    <option value={65}>65 students</option>
+                    <option value={70}>70 students</option>
+                    <option value={75}>75 students</option>
+                    <option value={80}>80 students</option>
+                    <option value={90}>90 students</option>
+                    <option value={100}>100 students</option>
+                    <option value={120}>120 students</option>
+                  </optgroup>
+                  {![35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 120].includes(
+                    activeTargetCap
+                  ) && (
+                    <option value="custom">Custom ({activeTargetCap})</option>
+                  )}
                 </select>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={20}
+                    max={250}
+                    value={customCapInput}
+                    onChange={(e) => setCustomCapInput(e.target.value)}
+                    aria-label="Custom max students per section"
+                    className="w-16 rounded-lg border border-indigo-300 bg-white px-2 py-1 text-center text-xs font-bold text-indigo-950"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingBatchSize}
+                    onClick={() =>
+                      handleUpdateBatchSize(
+                        Number(customCapInput),
+                        selectedGradeFilter
+                      )
+                    }
+                    className="rounded-lg bg-indigo-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+                  >
+                    Apply
+                  </button>
+                </div>
               </div>
             </div>
 

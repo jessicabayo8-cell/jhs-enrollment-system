@@ -665,6 +665,60 @@ export function setBatchSizeSetting(size: number): number {
   return clamped;
 }
 
+export type GradeBatchSizesMap = Record<
+  "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10",
+  number
+>;
+
+export function getGradeBatchSizesSetting(): GradeBatchSizesMap {
+  const fallback = getBatchSizeSetting();
+  const raw = getAppSetting("grade_batch_sizes");
+  const result: GradeBatchSizesMap = {
+    "Grade 7": fallback,
+    "Grade 8": fallback,
+    "Grade 9": fallback,
+    "Grade 10": fallback,
+  };
+  if (!raw) return result;
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    for (const g of ["Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const) {
+      const val = Number(parsed[g]);
+      if (Number.isFinite(val) && val >= 20 && val <= 250) {
+        result[g] = Math.round(val);
+      }
+    }
+  } catch {
+    // ignore malformed JSON
+  }
+  return result;
+}
+
+export function setGradeBatchSizeSetting(
+  grade: "All" | "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10",
+  size: number
+): GradeBatchSizesMap {
+  const clamped = Math.max(20, Math.min(250, Math.round(Number(size) || 60)));
+  const current = getGradeBatchSizesSetting();
+  if (grade === "All") {
+    setBatchSizeSetting(clamped);
+    const updated: GradeBatchSizesMap = {
+      "Grade 7": clamped,
+      "Grade 8": clamped,
+      "Grade 9": clamped,
+      "Grade 10": clamped,
+    };
+    setAppSetting("grade_batch_sizes", JSON.stringify(updated));
+    return updated;
+  }
+  const updated: GradeBatchSizesMap = {
+    ...current,
+    [grade]: clamped,
+  };
+  setAppSetting("grade_batch_sizes", JSON.stringify(updated));
+  return updated;
+}
+
 export function getSpecialProgramsUnlocked(): boolean {
   return getAppSetting("special_programs_unlocked") === "1";
 }

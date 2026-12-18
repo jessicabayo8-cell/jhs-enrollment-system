@@ -3,8 +3,9 @@ import { connection } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
   getBatchSizeSetting,
+  getGradeBatchSizesSetting,
   listEnrollments,
-  setBatchSizeSetting,
+  setGradeBatchSizeSetting,
 } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import {
@@ -23,9 +24,10 @@ export async function GET() {
     await restoreEnrollmentsIfEmpty();
     const records = listEnrollments();
     const batchSize = getBatchSizeSetting();
-    const tabs = buildSpreadsheetTabGroups(records, batchSize);
+    const gradeBatchSizes = getGradeBatchSizesSetting();
+    const tabs = buildSpreadsheetTabGroups(records, gradeBatchSizes);
     const lastSync = getLastSyncState();
-    return NextResponse.json({ tabs, lastSync, batchSize });
+    return NextResponse.json({ tabs, lastSync, batchSize, gradeBatchSizes });
   } catch (error) {
     console.error("GET /api/tabs error:", error);
     return NextResponse.json(
@@ -43,8 +45,9 @@ export async function POST() {
   try {
     const syncSummary = await syncEnrollmentDriveAndSheets();
     const batchSize = getBatchSizeSetting();
-    const tabs = buildSpreadsheetTabGroups(listEnrollments(), batchSize);
-    return NextResponse.json({ tabs, syncSummary, batchSize });
+    const gradeBatchSizes = getGradeBatchSizesSetting();
+    const tabs = buildSpreadsheetTabGroups(listEnrollments(), gradeBatchSizes);
+    return NextResponse.json({ tabs, syncSummary, batchSize, gradeBatchSizes });
   } catch (error) {
     console.error("POST /api/tabs error:", error);
     const msg = error instanceof Error ? error.message : "Sync failed";
@@ -58,10 +61,24 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const body = (await request.json()) as { batchSize?: number };
-    const nextSize = setBatchSizeSetting(Number(body.batchSize ?? 60));
-    const tabs = buildSpreadsheetTabGroups(listEnrollments(), nextSize);
-    return NextResponse.json({ batchSize: nextSize, tabs });
+    const body = (await request.json()) as {
+      batchSize?: number;
+      grade?: "All" | "Grade 7" | "Grade 8" | "Grade 9" | "Grade 10";
+    };
+    const grade =
+      body.grade === "Grade 7" ||
+      body.grade === "Grade 8" ||
+      body.grade === "Grade 9" ||
+      body.grade === "Grade 10"
+        ? body.grade
+        : "All";
+    const gradeBatchSizes = setGradeBatchSizeSetting(
+      grade,
+      Number(body.batchSize ?? 60)
+    );
+    const nextSize = getBatchSizeSetting();
+    const tabs = buildSpreadsheetTabGroups(listEnrollments(), gradeBatchSizes);
+    return NextResponse.json({ batchSize: nextSize, gradeBatchSizes, tabs });
   } catch {
     return NextResponse.json(
       { error: "Failed to update batch size." },
