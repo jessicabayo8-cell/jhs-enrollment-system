@@ -55,7 +55,7 @@ function getGoogleAuth() {
 
 function getTargetSubfolderName(record: EnrollmentRecord): string {
   if (record.student_type === "Transferee") {
-    return `Transferees/${record.grade_level}`;
+    return `${record.grade_level}/Transferees`;
   }
   return record.grade_level;
 }

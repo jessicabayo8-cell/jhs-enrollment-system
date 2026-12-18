@@ -89,10 +89,26 @@ function doPost(e) {
           var rf = rootIt.next();
           trashMatchingFilesRecursively(rf, targetLrn);
 
+          var gradeFolders = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
+          var spreadsheetsToClean = [];
           var ssName = schoolYear + " JHS Master Enrollment";
           var ssIt = rf.getFilesByName(ssName);
           if (ssIt.hasNext()) {
-            var ssDel = SpreadsheetApp.openById(ssIt.next().getId());
+            spreadsheetsToClean.push(SpreadsheetApp.openById(ssIt.next().getId()));
+          }
+          for (var gf = 0; gf < gradeFolders.length; gf++) {
+            var gName = gradeFolders[gf];
+            var gFolderIt = rf.getFoldersByName(gName);
+            if (gFolderIt.hasNext()) {
+              var gFolder = gFolderIt.next();
+              var gSsIt = gFolder.getFilesByName(gName + " - Enrolled Students");
+              if (gSsIt.hasNext()) {
+                spreadsheetsToClean.push(SpreadsheetApp.openById(gSsIt.next().getId()));
+              }
+            }
+          }
+          for (var ssi = 0; ssi < spreadsheetsToClean.length; ssi++) {
+            var ssDel = spreadsheetsToClean[ssi];
             var allSheets = ssDel.getSheets();
             for (var si = 0; si < allSheets.length; si++) {
               var sh = allSheets[si];
@@ -165,104 +181,23 @@ function doPost(e) {
     var sheetName = schoolYear + " JHS Master Enrollment";
     var ss = getOrCreateSpreadsheet(rootFolder, sheetName);
     var tabs = data.tabs || [];
-    var activeTabNames = {};
 
-    if (tabs.length === 0) {
-      var existingSheets = ss.getSheets();
-      for (var k = 0; k < existingSheets.length; k++) {
-        existingSheets[k].clearContents();
-      }
-    } else {
-      for (var t = 0; t < tabs.length; t++) {
-        var tab = tabs[t];
-        activeTabNames[tab.tabName] = true;
-        var sheet = ss.getSheetByName(tab.tabName);
-        var isNewSheet = false;
-        if (!sheet) {
-          sheet = ss.insertSheet(tab.tabName);
-          isNewSheet = true;
-        }
-        sheet.clearContents();
-        if (tab.rows && tab.rows.length > 0) {
-          var numRows = tab.rows.length;
-          var numCols = tab.rows[0].length;
-          var fullRange = sheet.getRange(1, 1, numRows, numCols);
-          fullRange.setValues(tab.rows);
-          fullRange.setFontFamily("Arial");
-          fullRange.setFontSize(10);
-          fullRange.setVerticalAlignment("middle");
-          fullRange.setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+    writeTabsToSpreadsheet(ss, tabs);
 
-          // Professional Header Row
-          sheet.setFrozenRows(1);
-          var headerRange = sheet.getRange(1, 1, 1, numCols);
-          headerRange.setBackground("#1E3A8A");
-          headerRange.setFontColor("#FFFFFF");
-          headerRange.setFontWeight("bold");
-          headerRange.setHorizontalAlignment("center");
-          headerRange.setWrap(true);
-          sheet.setRowHeight(1, 32);
-
-          // Batch zebra shading & status color-coding (single API call per property instead of row-by-row)
-          if (numRows > 1) {
-            var statusColIdx = -1;
-            for (var hc = 0; hc < numCols; hc++) {
-              if (String(tab.rows[0][hc]).trim().toUpperCase() === "STATUS") {
-                statusColIdx = hc;
-                break;
-              }
-            }
-            var dataRowsCount = numRows - 1;
-            var bgMatrix = [];
-            var fcMatrix = [];
-            var fwMatrix = [];
-            for (var rIdx = 1; rIdx < numRows; rIdx++) {
-              var rowBg = (rIdx + 1) % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
-              var bgRow = [];
-              var fcRow = [];
-              var fwRow = [];
-              for (var cIdx = 0; cIdx < numCols; cIdx++) {
-                var cellBg = rowBg;
-                var cellFc = "#0F172A";
-                var cellFw = "normal";
-                if (cIdx === statusColIdx) {
-                  var stVal = String(tab.rows[rIdx][cIdx] || "");
-                  cellFw = "bold";
-                  if (stVal === "Enrolled") {
-                    cellBg = "#DCFCE7";
-                    cellFc = "#166534";
-                  } else if (stVal === "Temporarily Enrolled") {
-                    cellBg = "#FEF3C7";
-                    cellFc = "#92400E";
-                  }
-                }
-                bgRow.push(cellBg);
-                fcRow.push(cellFc);
-                fwRow.push(cellFw);
-              }
-              bgMatrix.push(bgRow);
-              fcMatrix.push(fcRow);
-              fwMatrix.push(fwRow);
-            }
-            var dataRange = sheet.getRange(2, 1, dataRowsCount, numCols);
-            dataRange.setBackgrounds(bgMatrix);
-            dataRange.setFontColors(fcMatrix);
-            dataRange.setFontWeights(fwMatrix);
-          }
-
-          if (isNewSheet) {
-            sheet.autoResizeColumns(1, numCols);
-          }
+    // Ensure dedicated Grade 7, Grade 8, Grade 9, and Grade 10 folders & per-grade spreadsheets exist
+    var gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
+    for (var g = 0; g < gradeLevels.length; g++) {
+      var gradeName = gradeLevels[g];
+      var gradeFolder = getOrCreateFolder(rootFolder, gradeName);
+      var gradeTabs = [];
+      for (var gt = 0; gt < tabs.length; gt++) {
+        var tName = String(tabs[gt].tabName || "");
+        if (tName.indexOf(gradeName) !== -1) {
+          gradeTabs.push(tabs[gt]);
         }
       }
-
-      var currentSheets = ss.getSheets();
-      for (var cs = currentSheets.length - 1; cs >= 0; cs--) {
-        var sName = currentSheets[cs].getName();
-        if (!activeTabNames[sName] && ss.getSheets().length > 1) {
-          ss.deleteSheet(currentSheets[cs]);
-        }
-      }
+      var gradeSs = getOrCreateSpreadsheet(gradeFolder, gradeName + " - Enrolled Students");
+      writeTabsToSpreadsheet(gradeSs, gradeTabs);
     }
 
     return ContentService.createTextOutput(
@@ -414,4 +349,106 @@ function getOrCreateSpreadsheet(folder, name) {
   var file = DriveApp.getFileById(ss.getId());
   file.moveTo(folder);
   return ss;
+}
+
+function writeTabsToSpreadsheet(ss, tabs) {
+  var activeTabNames = {};
+  if (!tabs || tabs.length === 0) {
+    var existingSheets = ss.getSheets();
+    for (var k = 0; k < existingSheets.length; k++) {
+      existingSheets[k].clearContents();
+    }
+    return;
+  }
+
+  for (var t = 0; t < tabs.length; t++) {
+    var tab = tabs[t];
+    activeTabNames[tab.tabName] = true;
+    var sheet = ss.getSheetByName(tab.tabName);
+    var isNewSheet = false;
+    if (!sheet) {
+      sheet = ss.insertSheet(tab.tabName);
+      isNewSheet = true;
+    }
+    sheet.clearContents();
+    if (tab.rows && tab.rows.length > 0) {
+      var numRows = tab.rows.length;
+      var numCols = tab.rows[0].length;
+      var fullRange = sheet.getRange(1, 1, numRows, numCols);
+      fullRange.setValues(tab.rows);
+      fullRange.setFontFamily("Arial");
+      fullRange.setFontSize(10);
+      fullRange.setVerticalAlignment("middle");
+      fullRange.setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+
+      // Professional Header Row
+      sheet.setFrozenRows(1);
+      var headerRange = sheet.getRange(1, 1, 1, numCols);
+      headerRange.setBackground("#1E3A8A");
+      headerRange.setFontColor("#FFFFFF");
+      headerRange.setFontWeight("bold");
+      headerRange.setHorizontalAlignment("center");
+      headerRange.setWrap(true);
+      sheet.setRowHeight(1, 32);
+
+      // Batch zebra shading & status color-coding
+      if (numRows > 1) {
+        var statusColIdx = -1;
+        for (var hc = 0; hc < numCols; hc++) {
+          if (String(tab.rows[0][hc]).trim().toUpperCase() === "STATUS") {
+            statusColIdx = hc;
+            break;
+          }
+        }
+        var dataRowsCount = numRows - 1;
+        var bgMatrix = [];
+        var fcMatrix = [];
+        var fwMatrix = [];
+        for (var rIdx = 1; rIdx < numRows; rIdx++) {
+          var rowBg = (rIdx + 1) % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
+          var bgRow = [];
+          var fcRow = [];
+          var fwRow = [];
+          for (var cIdx = 0; cIdx < numCols; cIdx++) {
+            var cellBg = rowBg;
+            var cellFc = "#0F172A";
+            var cellFw = "normal";
+            if (cIdx === statusColIdx) {
+              var stVal = String(tab.rows[rIdx][cIdx] || "");
+              cellFw = "bold";
+              if (stVal === "Enrolled") {
+                cellBg = "#DCFCE7";
+                cellFc = "#166534";
+              } else if (stVal === "Temporarily Enrolled") {
+                cellBg = "#FEF3C7";
+                cellFc = "#92400E";
+              }
+            }
+            bgRow.push(cellBg);
+            fcRow.push(cellFc);
+            fwRow.push(cellFw);
+          }
+          bgMatrix.push(bgRow);
+          fcMatrix.push(fcRow);
+          fwMatrix.push(fwRow);
+        }
+        var dataRange = sheet.getRange(2, 1, dataRowsCount, numCols);
+        dataRange.setBackgrounds(bgMatrix);
+        dataRange.setFontColors(fcMatrix);
+        dataRange.setFontWeights(fwMatrix);
+      }
+
+      if (isNewSheet) {
+        sheet.autoResizeColumns(1, numCols);
+      }
+    }
+  }
+
+  var currentSheets = ss.getSheets();
+  for (var cs = currentSheets.length - 1; cs >= 0; cs--) {
+    var sName = currentSheets[cs].getName();
+    if (!activeTabNames[sName] && ss.getSheets().length > 1) {
+      ss.deleteSheet(currentSheets[cs]);
+    }
+  }
 }
