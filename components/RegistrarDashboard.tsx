@@ -177,13 +177,9 @@ export default function RegistrarDashboard({
       if (statusFilter !== "All") params.set("status", statusFilter);
       if (missingDocsOnly) params.set("missingDocsOnly", "true");
 
-      const [enrollRes, statsRes, tabsRes] = await Promise.all([
-        fetch(`/api/enrollments?${params.toString()}`),
-        fetch("/api/stats"),
-        fetch("/api/tabs"),
-      ]);
+      const enrollRes = await fetch(`/api/enrollments?${params.toString()}`);
 
-      if (enrollRes.status === 401 || statsRes.status === 401) {
+      if (enrollRes.status === 401) {
         onSessionExpired?.();
         return;
       }
@@ -191,15 +187,9 @@ export default function RegistrarDashboard({
       if (enrollRes.ok) {
         const d = await enrollRes.json();
         setRecords(d.enrollments ?? []);
-      }
-      if (statsRes.ok) {
-        const s = await statsRes.json();
-        setStats(s.stats ?? null);
-      }
-      if (tabsRes.ok) {
-        const t = await tabsRes.json();
-        setTabsSummary(t.tabs ?? []);
-        setLastSync(t.lastSync ?? null);
+        if (d.stats) setStats(d.stats);
+        if (d.tabs) setTabsSummary(d.tabs);
+        if (d.lastSync !== undefined) setLastSync(d.lastSync ?? null);
       }
     } catch (err) {
       console.error("Failed to fetch dashboard:", err);

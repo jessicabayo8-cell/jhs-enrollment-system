@@ -2,12 +2,14 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession, verifyQrToken } from "@/lib/auth";
 import {
   createEnrollment,
+  getEnrollmentStats,
   listEnrollments,
   updateEnrollment,
 } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import { sendEnrollmentTicketEmail } from "@/lib/mailer";
 import {
+  getLastSyncState,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
@@ -19,7 +21,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    await restoreEnrollmentsIfEmpty();
+    // Always merge latest from Google Drive so all serverless instances return the exact same roster
+    await restoreEnrollmentsIfEmpty(true);
     const { searchParams } = new URL(request.url);
     const records = listEnrollments({
       search: searchParams.get("search") ?? undefined,
@@ -28,8 +31,12 @@ export async function GET(request: NextRequest) {
       status: searchParams.get("status") ?? undefined,
       missingDocsOnly: searchParams.get("missingDocsOnly") === "true",
     });
+    const allRecords = listEnrollments();
+    const stats = getEnrollmentStats();
+    const tabs = buildSpreadsheetTabGroups(allRecords);
+    const lastSync = getLastSyncState();
 
-    return NextResponse.json({ enrollments: records });
+    return NextResponse.json({ enrollments: records, stats, tabs, lastSync });
   } catch (error) {
     console.error("GET /api/enrollments error:", error);
     return NextResponse.json(

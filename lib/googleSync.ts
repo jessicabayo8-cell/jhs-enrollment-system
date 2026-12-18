@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { google } from "googleapis";
 import {
   createEnrollment,
+  deleteEnrollment,
   getAppSetting,
   listEnrollments,
   updateEnrollment,
@@ -407,6 +408,30 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
         // skip duplicate LRN
       }
     }
+
+    // Reconcile records deleted on other serverless instances:
+    // If a local record is older than 45s and is no longer in Google Drive, remove it locally.
+    // (Records < 45s old are preserved so in-flight background Drive syncs are never touched.)
+    const driveLrns = new Set(
+      data.records
+        .map((r) => String(r["LRN"] || "").replace(/\D/g, ""))
+        .filter((l) => l.length === 12)
+    );
+    for (const localRec of existing) {
+      const cleanLocalLrn = localRec.lrn.replace(/\D/g, "");
+      if (!driveLrns.has(cleanLocalLrn)) {
+        const createdMs = Date.parse(
+          localRec.created_at.includes("T")
+            ? localRec.created_at
+            : `${localRec.created_at.replace(" ", "T")}Z`
+        );
+        const ageMs = Number.isFinite(createdMs) ? now - createdMs : Infinity;
+        if (ageMs > 45_000) {
+          deleteEnrollment(localRec.id);
+        }
+      }
+    }
+
     return restored;
   } catch {
     return 0;
