@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { createDocVerifyToken, getAdminSession } from "@/lib/auth";
-import { getEnrollmentById } from "@/lib/db";
+import {
+  getEnrollmentById,
+  getEnrollmentByLrn,
+  getEnrollmentByTicketCode,
+} from "@/lib/db";
+import { restoreEnrollmentsIfEmpty } from "@/lib/googleSync";
 
 export async function GET(
   request: NextRequest,
@@ -19,7 +24,20 @@ export async function GET(
     return NextResponse.json({ error: "Invalid ID." }, { status: 400 });
   }
 
-  const record = getEnrollmentById(numericId);
+  const { searchParams } = new URL(request.url);
+  const lrnParam = searchParams.get("lrn") ?? "";
+  const ticketParam = searchParams.get("ticket") ?? "";
+
+  const findRecord = () =>
+    (ticketParam ? getEnrollmentByTicketCode(ticketParam) : null) ??
+    (lrnParam ? getEnrollmentByLrn(lrnParam) : null) ??
+    getEnrollmentById(numericId);
+
+  let record = findRecord();
+  if (!record) {
+    await restoreEnrollmentsIfEmpty(true);
+    record = findRecord();
+  }
   if (!record) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }

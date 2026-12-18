@@ -1,7 +1,11 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { verifyDocVerifyToken } from "@/lib/auth";
-import { getEnrollmentById, updateEnrollment } from "@/lib/db";
+import {
+  getEnrollmentById,
+  getEnrollmentByTicketCode,
+  updateEnrollment,
+} from "@/lib/db";
 import {
   markLrnUpdated,
   restoreEnrollmentsIfEmpty,
@@ -17,8 +21,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: check.message }, { status: 400 });
   }
 
-  await restoreEnrollmentsIfEmpty();
-  const record = getEnrollmentById(check.data.enrollmentId);
+  let record =
+    getEnrollmentByTicketCode(check.data.ticketCode) ??
+    getEnrollmentById(check.data.enrollmentId);
+  if (!record || record.ticket_code !== check.data.ticketCode) {
+    await restoreEnrollmentsIfEmpty(true);
+    record =
+      getEnrollmentByTicketCode(check.data.ticketCode) ??
+      getEnrollmentById(check.data.enrollmentId);
+  }
   if (!record || record.ticket_code !== check.data.ticketCode) {
     return NextResponse.json(
       { error: "Enrollment record not found." },
@@ -74,8 +85,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await restoreEnrollmentsIfEmpty();
-    const record = getEnrollmentById(check.data.enrollmentId);
+    let record =
+      getEnrollmentByTicketCode(check.data.ticketCode) ??
+      getEnrollmentById(check.data.enrollmentId);
+    if (!record || record.ticket_code !== check.data.ticketCode) {
+      await restoreEnrollmentsIfEmpty(true);
+      record =
+        getEnrollmentByTicketCode(check.data.ticketCode) ??
+        getEnrollmentById(check.data.enrollmentId);
+    }
     if (!record || record.ticket_code !== check.data.ticketCode) {
       return NextResponse.json(
         { error: "Enrollment record not found." },

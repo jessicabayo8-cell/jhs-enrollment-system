@@ -353,6 +353,18 @@ export function getEnrollmentByLrn(lrn: string): EnrollmentRecord | null {
   return row ? mapRow(row) : null;
 }
 
+export function getEnrollmentByTicketCode(
+  ticketCode: string
+): EnrollmentRecord | null {
+  const db = getDb();
+  const clean = ticketCode.trim();
+  if (!clean) return null;
+  const row = db
+    .prepare(`SELECT * FROM enrollments WHERE ticket_code = ?`)
+    .get(clean);
+  return row ? mapRow(row) : null;
+}
+
 export function updateEnrollment(
   id: number,
   updates: Partial<

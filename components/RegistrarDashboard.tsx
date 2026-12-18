@@ -125,7 +125,9 @@ export default function RegistrarDashboard({
   ) => {
     try {
       const res = await fetch(
-        `/api/enrollments/${record.id}/verify-links`
+        `/api/enrollments/${record.id}/verify-links?lrn=${encodeURIComponent(
+          record.lrn
+        )}&ticket=${encodeURIComponent(record.ticket_code)}`
       );
       const data = await res.json();
       if (!res.ok) {
