@@ -262,7 +262,10 @@ export default function SpreadsheetTabsPanel({
       <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+            data-tour="drive-sync-controls"
+            className="flex flex-wrap items-center gap-2"
+          >
               <Cloud className="h-5 w-5 text-blue-700" />
               <h3 className="text-base font-bold text-slate-900">
                 Google Drive Folders &amp; 60-Student Spreadsheet Tabs
@@ -297,7 +300,10 @@ export default function SpreadsheetTabsPanel({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            data-tour="drive-sync-controls"
+            className="flex flex-wrap items-center gap-2"
+          >
             <button
               type="button"
               onClick={() => setShowEasySetup((v) => !v)}
@@ -527,6 +533,7 @@ export default function SpreadsheetTabsPanel({
 
                 <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
                   <form
+                    data-tour="assign-section-form"
                     onSubmit={handleAssignSection}
                     className="flex flex-wrap items-center gap-1.5"
                   >
@@ -552,6 +559,10 @@ export default function SpreadsheetTabsPanel({
                       {assigningSection ? "Saving..." : "Assign"}
                     </button>
                   </form>
+                  <div
+                    data-tour="batch-downloads"
+                    className="flex flex-wrap items-center gap-2"
+                  >
                   <a
                     href={`/api/tabs/roster?tab=${encodeURIComponent(
                       activeTab.tabName
@@ -570,6 +581,7 @@ export default function SpreadsheetTabsPanel({
                     <Download className="h-3.5 w-3.5" />
                     Download Tab CSV
                   </button>
+                  </div>
                 </div>
               </div>
 

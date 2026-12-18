@@ -80,23 +80,45 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: "roster",
     target: "student-roster",
-    title: "6. Student Roster, Photo Op & Verification",
+    title: "6. Student Roster, Photo Op & Desk Verification",
     desktopDescription:
-      "Click any student's photo or name in the table to open their full Profile, take/retake HD School ID photos (or send a Phone QR), generate a 6-digit Desk PIN, view Ticket, or delete (auto-deletes in Drive).",
+      "Click any student's photo or name in the table to open their Profile, take/retake HD School ID photos (or generate a Phone QR for photographers), generate a 6-digit Desk PIN to mark missing requirements as submitted, view/resend Ticket, or delete (auto-deletes in Drive).",
     mobileDescription:
-      "Tap any stacked student card to open their Profile, capture an HD School ID photo directly with your phone camera, verify documents, or view their Ticket.",
-    tip: "Deleting a student here automatically removes their row and files from Google Drive.",
+      "Tap any stacked student card to open their Profile, take an HD School ID photo using your phone camera, generate a 6-digit Desk Verification PIN, or view their Ticket.",
+    tip: "In Student Profile or Edit, you can also send a QR/Link to any photographer's cellphone for instant School ID capture.",
     requiredViewMode: "records",
   },
   {
-    id: "tabs-sync",
-    target: "tabs-panel",
-    title: "7. Section Assignment & Real-Time Drive Sync",
+    id: "drive-sync",
+    target: "drive-sync-controls",
+    title: "7. Connect Google Drive & Full Re-Sort Sync",
     desktopDescription:
-      "Assign Section & Room Number for each 60-student batch — Google Drive's SCHOOL ID folder renames in real time with no refresh! You can also run full Sync to Drive or download A4 .docx rosters here.",
+      "Click 'Open Drive Folder' or 'Open Google Sheet' to jump straight to your Drive database. Click 'Re-sort & Sync Drive / Sheets' anytime to alphabetize all batches, balance 30 Male / 30 Female, scatter 88+ average & PWD/SNED learners, and update Grade 7–10 folders.",
     mobileDescription:
-      "Assign Section & Room Number right from your phone — the SCHOOL ID folder in Google Drive updates its name immediately without refreshing.",
-    tip: "Grade 7, 8, 9, and 10 each have their own dedicated Drive folder and Enrolled Students spreadsheet.",
+      "Tap 'Open Drive Folder' or 'Open Google Sheet' to view your files on mobile, or tap 'Re-sort & Sync Drive / Sheets' to re-balance all 60-student batches.",
+    tip: "Grade 7, Grade 8, Grade 9, and Grade 10 each have their own dedicated folder and Enrolled Students spreadsheet in Drive.",
+    requiredViewMode: "tabs",
+  },
+  {
+    id: "assign-section",
+    target: "assign-section-form",
+    title: "8. How to Assign Section & Room Number",
+    desktopDescription:
+      "Select a batch tab above (e.g. Grade 7 - Batch 1), type the Section Name (e.g. '7 - Appreciation') and Room # (e.g. 'L-206'), then click 'Assign'. All 60 students in that batch are updated AND the SCHOOL ID folder in Google Drive renames in real time with no refresh!",
+    mobileDescription:
+      "Pick a batch tab, enter the Section (e.g. '7 - Appreciation') and Room # (e.g. 'L-206'), then tap 'Assign'. All students and the Google Drive SCHOOL ID folder rename immediately!",
+    tip: "Once assigned, 'Batch 1 (1st 60)' in Google Drive's SCHOOL ID folder automatically becomes '7 - Appreciation (Room L-206) - Batch 1'.",
+    requiredViewMode: "tabs",
+  },
+  {
+    id: "batch-downloads",
+    target: "batch-downloads",
+    title: "9. Download A4 Class Roster (.docx) & CSV",
+    desktopDescription:
+      "After assigning a section, click 'Download Class/Batch Roster (.docx)' to get an A4 printable list (with Section, Room #, Male/Female counts, and two-column student table) ready for classroom doors, or export the tab as CSV.",
+    mobileDescription:
+      "Tap 'Download Class/Batch Roster (.docx)' to save the printable A4 list (with Section, Room #, and Male/Female summary) straight to your phone.",
+    tip: "Every A4 .docx roster includes the school header/footer and official Male / Female / Total summary.",
     requiredViewMode: "tabs",
   },
 ];
