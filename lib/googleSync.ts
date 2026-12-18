@@ -75,12 +75,29 @@ function formatOrdinal60(n: number): string {
   }
 }
 
-function getSchoolIdBatchFolder(
+function sanitizeFolderName(input: string): string {
+  return input.replace(/[/\\:*?"<>|]/g, "-").trim();
+}
+
+export function getSchoolIdBatchFolder(
   assignedTab: string,
   record: EnrollmentRecord
 ): string {
   const match = assignedTab.match(/Batch\s*(\d+)/i);
   const batchNum = match ? Math.max(1, Number(match[1])) : 1;
+  const hasSection =
+    Boolean(record.section) &&
+    record.section.trim().toLowerCase() !== "to be assigned";
+
+  if (hasSection) {
+    const safeSec = sanitizeFolderName(record.section);
+    const hasRoom =
+      Boolean(record.room_number) &&
+      record.room_number.trim().toLowerCase() !== "to be assigned";
+    const roomPart = hasRoom ? ` (Room ${sanitizeFolderName(record.room_number)})` : "";
+    return `${safeSec}${roomPart} - Batch ${batchNum}`;
+  }
+
   const label = `Batch ${batchNum} (${formatOrdinal60(batchNum)})`;
   if (
     record.student_type === "Transferee" ||
@@ -385,9 +402,16 @@ export async function restoreEnrollmentsIfEmpty(): Promise<number> {
  * organizes Drive folders & uploads student ID photos, Kasunduan .docx, and Batch Roster .docx,
  * and syncs Google Sheets tabs.
  */
+export interface SchoolIdFolderRename {
+  gradeLevel: string;
+  oldName: string;
+  newName: string;
+}
+
 export async function syncEnrollmentDriveAndSheets(options?: {
   onlyRecordId?: number;
   skipRosterDocx?: boolean;
+  schoolIdRenames?: SchoolIdFolderRename[];
 }): Promise<DriveSyncSummary> {
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
@@ -567,6 +591,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         files: filesPayload,
         tabs: tabsPayload,
         upsertStudent: upsertStudentPayload,
+        schoolIdRenames: options?.schoolIdRenames,
       }),
       redirect: "follow",
     });

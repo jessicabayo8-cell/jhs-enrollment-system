@@ -187,10 +187,27 @@ function doPost(e) {
     var gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
     var gradeFolderMap = {};
     var schoolIdRootFolder = getOrCreateFolder(rootFolder, "SCHOOL ID");
+    var schoolIdGradeMap = {};
     for (var g = 0; g < gradeLevels.length; g++) {
       var gradeName = gradeLevels[g];
       gradeFolderMap[gradeName] = getOrCreateFolder(rootFolder, gradeName);
-      getOrCreateFolder(schoolIdRootFolder, gradeName);
+      schoolIdGradeMap[gradeName] = getOrCreateFolder(schoolIdRootFolder, gradeName);
+    }
+
+    // Real-time rename of SCHOOL ID batch folders when sections are assigned
+    var renames = data.schoolIdRenames || [];
+    for (var rn = 0; rn < renames.length; rn++) {
+      var rItem = renames[rn];
+      var gFolderForRename = schoolIdGradeMap[rItem.gradeLevel] || getOrCreateFolder(schoolIdRootFolder, rItem.gradeLevel || "Grade 7");
+      if (rItem.oldName && rItem.newName && rItem.oldName !== rItem.newName) {
+        var oldIt = gFolderForRename.getFoldersByName(rItem.oldName);
+        if (oldIt.hasNext()) {
+          var existingNewIt = gFolderForRename.getFoldersByName(rItem.newName);
+          if (!existingNewIt.hasNext()) {
+            oldIt.next().setName(rItem.newName);
+          }
+        }
+      }
     }
 
     if (data.upsertStudent) {

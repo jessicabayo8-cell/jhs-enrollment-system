@@ -3,8 +3,10 @@ import { getAdminSession } from "@/lib/auth";
 import { listEnrollments, updateEnrollment } from "@/lib/db";
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import {
+  getSchoolIdBatchFolder,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
+  type SchoolIdFolderRename,
 } from "@/lib/googleSync";
 
 export async function POST(request: NextRequest) {
@@ -41,16 +43,40 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const firstStudent = target.students[0];
+    const oldFolderName = firstStudent
+      ? getSchoolIdBatchFolder(tabName, firstStudent)
+      : "";
+
+    let updatedFirstStudent = firstStudent;
     for (const student of target.students) {
-      updateEnrollment(student.id, {
+      const updated = updateEnrollment(student.id, {
         section: sectionName,
         room_number: roomNumber,
       });
+      if (updated && student.id === firstStudent?.id) {
+        updatedFirstStudent = updated;
+      }
+    }
+
+    const schoolIdRenames: SchoolIdFolderRename[] = [];
+    if (firstStudent && updatedFirstStudent) {
+      const newFolderName = getSchoolIdBatchFolder(tabName, updatedFirstStudent);
+      if (oldFolderName && newFolderName && oldFolderName !== newFolderName) {
+        schoolIdRenames.push({
+          gradeLevel: updatedFirstStudent.grade_level,
+          oldName: oldFolderName,
+          newName: newFolderName,
+        });
+      }
     }
 
     let syncSummary = null;
     try {
-      syncSummary = await syncEnrollmentDriveAndSheets();
+      syncSummary = await syncEnrollmentDriveAndSheets({
+        skipRosterDocx: true,
+        schoolIdRenames,
+      });
     } catch (err) {
       console.error("Sync after assign-section failed:", err);
     }
