@@ -142,7 +142,7 @@ function doPost(e) {
 
     // Action 3: Full Sync (Folders, Photos, .docx, and Master Sheet Tabs) with Concurrency Lock
     var syncLock = LockService.getScriptLock();
-    syncLock.waitLock(25000);
+    syncLock.waitLock(30000);
     try {
     var rootFolder = getOrCreateFolder(DriveApp.getRootFolder(), rootName);
     var photosUploaded = 0;
@@ -182,22 +182,54 @@ function doPost(e) {
     var ss = getOrCreateSpreadsheet(rootFolder, sheetName);
     var tabs = data.tabs || [];
 
-    writeTabsToSpreadsheet(ss, tabs);
-
-    // Ensure dedicated Grade 7, Grade 8, Grade 9, and Grade 10 folders & per-grade spreadsheets exist
+    // Ensure dedicated Grade 7, Grade 8, Grade 9, and Grade 10 folders exist
     var gradeLevels = ["Grade 7", "Grade 8", "Grade 9", "Grade 10"];
+    var gradeFolderMap = {};
     for (var g = 0; g < gradeLevels.length; g++) {
       var gradeName = gradeLevels[g];
-      var gradeFolder = getOrCreateFolder(rootFolder, gradeName);
-      var gradeTabs = [];
-      for (var gt = 0; gt < tabs.length; gt++) {
-        var tName = String(tabs[gt].tabName || "");
-        if (tName.indexOf(gradeName) !== -1) {
-          gradeTabs.push(tabs[gt]);
+      gradeFolderMap[gradeName] = getOrCreateFolder(rootFolder, gradeName);
+    }
+
+    if (data.upsertStudent) {
+      // Lossless concurrent append/upsert for a single student submission
+      // (Never clears or overwrites other simultaneous enrollees)
+      var up = data.upsertStudent;
+      // If photo was just uploaded in this same request, inject the Drive link into row
+      var rowCopy = up.row ? up.row.slice() : [];
+      if (up.headers && rowCopy.length === up.headers.length && data.files && data.files.length > 0) {
+        for (var fi = 0; fi < data.files.length; fi++) {
+          var df = data.files[fi];
+          if (df.kind === "photo" && photoLinks[df.recordId]) {
+            for (var hi = 0; hi < up.headers.length; hi++) {
+              if (String(up.headers[hi]).trim().toUpperCase() === "DRIVE PHOTO LINK") {
+                rowCopy[hi] = photoLinks[df.recordId];
+                break;
+              }
+            }
+          }
         }
       }
-      var gradeSs = getOrCreateSpreadsheet(gradeFolder, gradeName + " - Enrolled Students");
-      writeTabsToSpreadsheet(gradeSs, gradeTabs);
+
+      upsertStudentRowToSpreadsheet(ss, up.targetTab, up.headers, rowCopy, up.lrn);
+      var targetGradeFolder = gradeFolderMap[up.gradeLevel] || getOrCreateFolder(rootFolder, up.gradeLevel || "Grade 7");
+      var gradeSsUp = getOrCreateSpreadsheet(targetGradeFolder, (up.gradeLevel || "Grade 7") + " - Enrolled Students");
+      upsertStudentRowToSpreadsheet(gradeSsUp, up.targetTab, up.headers, rowCopy, up.lrn);
+    } else {
+      writeTabsToSpreadsheet(ss, tabs);
+
+      for (var g2 = 0; g2 < gradeLevels.length; g2++) {
+        var gName2 = gradeLevels[g2];
+        var gFolder2 = gradeFolderMap[gName2];
+        var gradeTabs = [];
+        for (var gt = 0; gt < tabs.length; gt++) {
+          var tName = String(tabs[gt].tabName || "");
+          if (tName.indexOf(gName2) !== -1) {
+            gradeTabs.push(tabs[gt]);
+          }
+        }
+        var gradeSs = getOrCreateSpreadsheet(gFolder2, gName2 + " - Enrolled Students");
+        writeTabsToSpreadsheet(gradeSs, gradeTabs);
+      }
     }
 
     return ContentService.createTextOutput(
@@ -451,4 +483,89 @@ function writeTabsToSpreadsheet(ss, tabs) {
       ss.deleteSheet(currentSheets[cs]);
     }
   }
+}
+
+function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn) {
+  var cleanLrn = String(lrn || "").trim();
+  var sheets = ss.getSheets();
+  var lrnCol = -1;
+  for (var hi = 0; hi < headers.length; hi++) {
+    if (String(headers[hi]).trim().toUpperCase() === "LRN") {
+      lrnCol = hi;
+      break;
+    }
+  }
+
+  // 1. If student LRN already exists in any tab of this spreadsheet, update it in place
+  if (cleanLrn && lrnCol >= 0) {
+    for (var si = 0; si < sheets.length; si++) {
+      var sh = sheets[si];
+      var vals = sh.getDataRange().getValues();
+      if (vals.length < 2) continue;
+      for (var ri = 1; ri < vals.length; ri++) {
+        if (String(vals[ri][lrnCol]).trim() === cleanLrn) {
+          sh.getRange(ri + 1, 1, 1, row.length).setValues([row]);
+          return;
+        }
+      }
+    }
+  }
+
+  // 2. Find an open batch tab (< 60 students), auto-incrementing Batch N if full
+  var baseTab = String(preferredTabName || "Grade 7 - Batch 1").replace(/\s*-\s*Batch\s*\d+$/i, "");
+  var targetSheet = null;
+  var assignedTabName = preferredTabName;
+
+  for (var batchNum = 1; batchNum <= 50; batchNum++) {
+    var candidateName = baseTab + " - Batch " + batchNum;
+    var candidate = ss.getSheetByName(candidateName);
+    if (!candidate) {
+      candidate = ss.insertSheet(candidateName);
+      targetSheet = candidate;
+      assignedTabName = candidateName;
+      break;
+    }
+    var lastRow = candidate.getLastRow();
+    // 1 header row + up to 60 student rows = 61 max rows
+    if (lastRow < 61) {
+      targetSheet = candidate;
+      assignedTabName = candidateName;
+      break;
+    }
+  }
+
+  if (!targetSheet) {
+    targetSheet = ss.getSheets()[0];
+  }
+
+  // Ensure header row exists on new/empty sheet
+  if (targetSheet.getLastRow() === 0) {
+    var headerRange = targetSheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setBackground("#1E3A8A");
+    headerRange.setFontColor("#FFFFFF");
+    headerRange.setFontWeight("bold");
+    headerRange.setHorizontalAlignment("center");
+    headerRange.setWrap(true);
+    targetSheet.setFrozenRows(1);
+    targetSheet.setRowHeight(1, 32);
+  }
+
+  // Update ASSIGNED TAB column in row to match the chosen batch tab
+  var rowToWrite = row.slice();
+  for (var ai = 0; ai < headers.length; ai++) {
+    if (String(headers[ai]).trim().toUpperCase() === "ASSIGNED TAB") {
+      rowToWrite[ai] = assignedTabName;
+      break;
+    }
+  }
+
+  var nextRow = targetSheet.getLastRow() + 1;
+  var rowRange = targetSheet.getRange(nextRow, 1, 1, rowToWrite.length);
+  rowRange.setValues([rowToWrite]);
+  rowRange.setFontFamily("Arial");
+  rowRange.setFontSize(10);
+  rowRange.setVerticalAlignment("middle");
+  rowRange.setBackground(nextRow % 2 === 0 ? "#FFFFFF" : "#F8FAFC");
+  rowRange.setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
 }

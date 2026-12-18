@@ -467,15 +467,57 @@ export async function syncEnrollmentDriveAndSheets(options?: {
       foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/Batch Rosters`);
     }
 
-    const tabsPayload = tabGroups.map((group) => ({
-      tabName: group.tabName,
-      rows: [
-        Array.from(EXACT_SPREADSHEET_HEADERS),
-        ...group.students.map((s) =>
-          enrollmentToSpreadsheetRow(s, group.tabName)
-        ),
-      ],
-    }));
+    const singleTargetRecord =
+      options?.onlyRecordId && targetRecords.length === 1
+        ? targetRecords[0]
+        : null;
+
+    let upsertStudentPayload:
+      | {
+          targetTab: string;
+          gradeLevel: string;
+          lrn: string;
+          headers: string[];
+          row: string[];
+        }
+      | undefined;
+
+    if (singleTargetRecord) {
+      let assignedTab = singleTargetRecord.assigned_tab || "";
+      if (!assignedTab) {
+        for (const g of tabGroups) {
+          if (g.students.some((s) => s.id === singleTargetRecord.id)) {
+            assignedTab = g.tabName;
+            break;
+          }
+        }
+      }
+      if (!assignedTab) {
+        assignedTab =
+          singleTargetRecord.student_type === "Transferee"
+            ? `Transferees - ${singleTargetRecord.grade_level} (${singleTargetRecord.origin_school_type || "Public School"}) - Batch 1`
+            : `${singleTargetRecord.grade_level} - Batch 1`;
+      }
+      upsertStudentPayload = {
+        targetTab: assignedTab,
+        gradeLevel: singleTargetRecord.grade_level,
+        lrn: singleTargetRecord.lrn,
+        headers: Array.from(EXACT_SPREADSHEET_HEADERS),
+        row: enrollmentToSpreadsheetRow(singleTargetRecord, assignedTab),
+      };
+    }
+
+    const tabsPayload = singleTargetRecord
+      ? []
+      : tabGroups.map((group) => ({
+          tabName: group.tabName,
+          rows: [
+            Array.from(EXACT_SPREADSHEET_HEADERS),
+            ...group.students.map((s) =>
+              enrollmentToSpreadsheetRow(s, group.tabName)
+            ),
+          ],
+        }));
 
     const res = await fetch(appsScriptUrl, {
       method: "POST",
@@ -484,6 +526,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         schoolYear: SCHOOL_YEAR,
         files: filesPayload,
         tabs: tabsPayload,
+        upsertStudent: upsertStudentPayload,
       }),
       redirect: "follow",
     });
@@ -817,7 +860,7 @@ export async function syncEnrollmentDriveAndSheetsWithRetry(
     onlyRecordId?: number;
     skipRosterDocx?: boolean;
   },
-  maxRetries = 3
+  maxRetries = 5
 ): Promise<DriveSyncSummary | null> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -826,7 +869,7 @@ export async function syncEnrollmentDriveAndSheetsWithRetry(
     } catch (err) {
       lastError = err;
       if (attempt < maxRetries) {
-        const delayMs = attempt * 700;
+        const delayMs = attempt * 800 + Math.round(Math.random() * 400);
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }
