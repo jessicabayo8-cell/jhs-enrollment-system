@@ -70,6 +70,7 @@ export default function IdPhotoCapture({
     defaultFacingMode
   );
   const [remoteQrOpen, setRemoteQrOpen] = useState(false);
+  const [remoteQrExpanded, setRemoteQrExpanded] = useState(false);
   const [creatingRemote, setCreatingRemote] = useState(false);
   const [remoteSession, setRemoteSession] = useState<{
     sessionId: string;
@@ -154,6 +155,7 @@ export default function IdPhotoCapture({
           clearInterval(timer);
           onChange(data.id_photo);
           setRemoteQrOpen(false);
+          setRemoteQrExpanded(false);
           setRemoteSession(null);
           toast({
             type: "success",
@@ -206,7 +208,7 @@ export default function IdPhotoCapture({
       const url = `${window.location.origin}/photo-capture/${data.sessionId}?info=${encodeURIComponent(
         data.token
       )}`;
-      const qrDataUrl = await QRCode.toDataURL(url, { width: 220, margin: 2 });
+      const qrDataUrl = await QRCode.toDataURL(url, { width: 440, margin: 2 });
       setRemoteSession({ sessionId: data.sessionId, url, qrDataUrl });
       setRemoteQrOpen(true);
     } catch {
@@ -868,34 +870,88 @@ export default function IdPhotoCapture({
               <img
                 src={remoteSession.qrDataUrl}
                 alt="Mobile Photo Capture QR"
-                className="mx-auto h-40 w-40 rounded-lg border border-indigo-200 bg-white p-1.5 shadow-xs"
+                onClick={() => setRemoteQrExpanded(true)}
+                title="Click to enlarge QR"
+                className="mx-auto h-64 w-64 cursor-pointer rounded-xl border-2 border-indigo-200 bg-white p-2.5 shadow-sm transition hover:scale-[1.02] sm:h-72 sm:w-72"
               />
-              <div className="mt-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-indigo-700">
-                <RefreshCw className="h-3 w-3 animate-spin" />
+              <div className="mt-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-indigo-700">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 Waiting for photographer to sync photo...
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(remoteSession.url);
-                    toast({
-                      type: "success",
-                      title: "Link Copied!",
-                      message: "Send this link to the photographer's cellphone.",
-                    });
-                  } catch {
-                    toast({
-                      type: "info",
-                      title: "Copy Link",
-                      message: remoteSession.url,
-                    });
-                  }
-                }}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100"
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRemoteQrExpanded(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-800"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" /> Enlarge QR
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(remoteSession.url);
+                      toast({
+                        type: "success",
+                        title: "Link Copied!",
+                        message: "Send this link to the photographer's cellphone.",
+                      });
+                    } catch {
+                      toast({
+                        type: "info",
+                        title: "Copy Link",
+                        message: remoteSession.url,
+                      });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy Photo Link
+                </button>
+              </div>
+            </div>
+          )}
+
+          {remoteQrExpanded && remoteSession && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setRemoteQrExpanded(false)}
+              className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-3xl border border-indigo-200 bg-white p-6 text-center shadow-2xl"
               >
-                <Copy className="h-3 w-3" /> Copy Photo Link
-              </button>
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 text-sm font-extrabold text-indigo-900">
+                    <Smartphone className="h-5 w-5" /> Scan to Take ID Photo
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRemoteQrExpanded(false)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    aria-label="Close enlarged QR"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                {studentInfo?.studentName && (
+                  <p className="mb-3 text-sm font-extrabold text-slate-900">
+                    {studentInfo.studentName}
+                  </p>
+                )}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={remoteSession.qrDataUrl}
+                  alt="Enlarged Mobile Photo Capture QR"
+                  className="mx-auto h-72 w-72 rounded-2xl border-2 border-indigo-200 bg-white p-3 shadow-sm sm:h-80 sm:w-80"
+                />
+                <div className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-indigo-700">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  Waiting for photographer to sync photo...
+                </div>
+              </div>
             </div>
           )}
 
