@@ -4,7 +4,6 @@ import { Readable } from "node:stream";
 import { google } from "googleapis";
 import {
   createEnrollment,
-  deleteEnrollment,
   getAppSetting,
   listEnrollments,
   updateEnrollment,
@@ -409,29 +408,6 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
       }
     }
 
-    // Reconcile records deleted on other serverless instances:
-    // If a local record is older than 45s and is no longer in Google Drive, remove it locally.
-    // (Records < 45s old are preserved so in-flight background Drive syncs are never touched.)
-    const driveLrns = new Set(
-      data.records
-        .map((r) => String(r["LRN"] || "").replace(/\D/g, ""))
-        .filter((l) => l.length === 12)
-    );
-    for (const localRec of existing) {
-      const cleanLocalLrn = localRec.lrn.replace(/\D/g, "");
-      if (!driveLrns.has(cleanLocalLrn)) {
-        const createdMs = Date.parse(
-          localRec.created_at.includes("T")
-            ? localRec.created_at
-            : `${localRec.created_at.replace(" ", "T")}Z`
-        );
-        const ageMs = Number.isFinite(createdMs) ? now - createdMs : Infinity;
-        if (ageMs > 45_000) {
-          deleteEnrollment(localRec.id);
-        }
-      }
-    }
-
     return restored;
   } catch {
     return 0;
@@ -454,10 +430,8 @@ export async function syncEnrollmentDriveAndSheets(options?: {
   skipRosterDocx?: boolean;
   schoolIdRenames?: SchoolIdFolderRename[];
 }): Promise<DriveSyncSummary> {
-  // Before any full-roster sync, merge any missing records from Drive so another serverless instance's students are NEVER overwritten
-  if (!options?.onlyRecordId) {
-    await restoreEnrollmentsIfEmpty(true);
-  }
+  // Always merge latest records from Google Drive before syncing so students from other links/instances are never lost
+  await restoreEnrollmentsIfEmpty(true);
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
 
@@ -616,17 +590,16 @@ export async function syncEnrollmentDriveAndSheets(options?: {
       };
     }
 
-    const tabsPayload = singleTargetRecord
-      ? []
-      : tabGroups.map((group) => ({
-          tabName: group.tabName,
-          rows: [
-            Array.from(EXACT_SPREADSHEET_HEADERS),
-            ...group.students.map((s) =>
-              enrollmentToSpreadsheetRow(s, group.tabName)
-            ),
-          ],
-        }));
+    // Always include full tabsPayload (never send empty []) so even older Code.gs deployments never clear sheets
+    const tabsPayload = tabGroups.map((group) => ({
+      tabName: group.tabName,
+      rows: [
+        Array.from(EXACT_SPREADSHEET_HEADERS),
+        ...group.students.map((s) =>
+          enrollmentToSpreadsheetRow(s, group.tabName)
+        ),
+      ],
+    }));
 
     const res = await fetch(appsScriptUrl, {
       method: "POST",

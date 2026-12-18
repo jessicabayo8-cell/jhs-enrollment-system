@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await restoreEnrollmentsIfEmpty();
+    await restoreEnrollmentsIfEmpty(true);
 
     const payload: EnrollmentFormPayload = {
       last_name: String(body.last_name),
@@ -147,46 +147,54 @@ export async function POST(request: NextRequest) {
 
     const requestOrigin = new URL(request.url).origin;
 
+    // Await Google Drive/Sheets sync BEFORE returning so FB Post Link registrants immediately appear in Admin.
+    await syncEnrollmentDriveAndSheetsWithRetry(
+      {
+        onlyRecordId: immediateRecord.id,
+        skipRosterDocx: true,
+      },
+      3
+    );
+
     after(async () => {
-      const [emailResult] = await Promise.all([
-        sendEnrollmentTicketEmail(immediateRecord, requestOrigin).catch(
-          (err) => {
-            console.error("Social ticket email error:", err);
-            return {
-              sent: false,
-              statusLabel: "Email Failed (Ticket Saved)",
-              detail: err instanceof Error ? err.message : "Email error",
-              hasKasunduanAttachment: Boolean(
-                immediateRecord.missing_psa ||
-                  immediateRecord.missing_sf9 ||
-                  immediateRecord.missing_good_moral
-              ),
-            };
-          }
-        ),
-        syncEnrollmentDriveAndSheetsWithRetry({
-          onlyRecordId: immediateRecord.id,
-          skipRosterDocx: true,
-        }),
-      ]);
+      const emailResult = await sendEnrollmentTicketEmail(
+        immediateRecord,
+        requestOrigin
+      ).catch((err) => {
+        console.error("Social ticket email error:", err);
+        return {
+          sent: false,
+          statusLabel: "Email Failed (Ticket Saved)",
+          detail: err instanceof Error ? err.message : "Email error",
+          hasKasunduanAttachment: Boolean(
+            immediateRecord.missing_psa ||
+              immediateRecord.missing_sf9 ||
+              immediateRecord.missing_good_moral
+          ),
+        };
+      });
 
       updateEnrollment(immediateRecord.id, {
         email_status: emailResult.statusLabel,
       });
     });
 
+    const latestRecord =
+      listEnrollments().find((r) => r.id === immediateRecord.id) ??
+      immediateRecord;
+
     return NextResponse.json(
       {
-        enrollment: immediateRecord,
+        enrollment: latestRecord,
         emailResult: {
           sent: false,
           statusLabel: "Sending email ticket...",
           detail:
-            "Your Enrollment Ticket is being emailed and synced to Google Drive.",
+            "Saved to Google Drive! Your Enrollment Ticket is being emailed.",
           hasKasunduanAttachment: Boolean(
-            immediateRecord.missing_psa ||
-              immediateRecord.missing_sf9 ||
-              immediateRecord.missing_good_moral
+            latestRecord.missing_psa ||
+              latestRecord.missing_sf9 ||
+              latestRecord.missing_good_moral
           ),
         },
       },
