@@ -76,6 +76,8 @@ function VerifyDocsInner() {
     if (!record) return;
     setSubmitting(true);
     setError(null);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
       const res = await fetch("/api/verify-docs", {
         method: "POST",
@@ -88,6 +90,7 @@ function VerifyDocsInner() {
           submitted_sf9: submittedSf9,
           submitted_good_moral: submittedGoodMoral,
         }),
+        signal: controller.signal,
       });
       const data = await res.json();
       if (!res.ok) {
@@ -103,6 +106,7 @@ function VerifyDocsInner() {
     } catch {
       setError("Network error while submitting verification.");
     } finally {
+      clearTimeout(timeoutId);
       setSubmitting(false);
     }
   };

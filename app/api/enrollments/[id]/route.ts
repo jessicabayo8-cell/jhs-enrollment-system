@@ -9,6 +9,7 @@ import {
 import {
   deleteStudentFromDrive,
   markLrnDeleted,
+  markLrnUpdated,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
   syncEnrollmentDriveAndSheetsWithRetry,
@@ -81,6 +82,8 @@ export async function PATCH(
     if (!updated) {
       return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
     }
+
+    markLrnUpdated(updated.lrn);
 
     // Sync updated record to Google Drive & Sheets in the background so Admin edits/status changes feel instant
     after(async () => {

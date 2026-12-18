@@ -293,6 +293,8 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
     }
 
     setSubmitting(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
     try {
       const res = await fetch("/api/enrollments", {
         method: "POST",
@@ -302,6 +304,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
           lrn: cleanLrn,
           qr_token: qrToken ?? undefined,
         }),
+        signal: controller.signal,
       });
 
       const data = await res.json();
@@ -333,6 +336,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
       setError(msg);
       toast({ type: "error", title: "Network Error", message: msg });
     } finally {
+      clearTimeout(timeoutId);
       setSubmitting(false);
     }
   };

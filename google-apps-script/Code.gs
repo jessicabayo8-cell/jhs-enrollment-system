@@ -246,10 +246,10 @@ function doPost(e) {
         }
       }
 
-      upsertStudentRowToSpreadsheet(ss, up.targetTab, up.headers, rowCopy, up.lrn);
+      upsertStudentRowToSpreadsheet(ss, up.targetTab, up.headers, rowCopy, up.lrn, up.maxBatchSize);
       var targetGradeFolder = gradeFolderMap[up.gradeLevel] || getOrCreateFolder(rootFolder, up.gradeLevel || "Grade 7");
       var gradeSsUp = getOrCreateSpreadsheet(targetGradeFolder, (up.gradeLevel || "Grade 7") + " - Enrolled Students");
-      upsertStudentRowToSpreadsheet(gradeSsUp, up.targetTab, up.headers, rowCopy, up.lrn);
+      upsertStudentRowToSpreadsheet(gradeSsUp, up.targetTab, up.headers, rowCopy, up.lrn, up.maxBatchSize);
     } else {
       // Inject newly uploaded photoLinks into tabs BEFORE writing Master & Grade spreadsheets
       for (var ti = 0; ti < tabs.length; ti++) {
@@ -560,15 +560,15 @@ function writeTabsToSpreadsheet(ss, tabs) {
   }
 }
 
-function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn) {
-  var cleanLrn = String(lrn || "").trim();
+function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn, maxBatchSize) {
+  var cleanLrn = String(lrn || "").replace(/\D/g, "");
   var sheets = ss.getSheets();
   var lrnCol = -1;
+  var statusCol = -1;
   for (var hi = 0; hi < headers.length; hi++) {
-    if (String(headers[hi]).trim().toUpperCase() === "LRN") {
-      lrnCol = hi;
-      break;
-    }
+    var hUpper = String(headers[hi]).trim().toUpperCase();
+    if (hUpper === "LRN") lrnCol = hi;
+    if (hUpper === "STATUS") statusCol = hi;
   }
 
   // 1. If student LRN already exists in any tab of this spreadsheet, update it in place
@@ -578,18 +578,32 @@ function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn) 
       var vals = sh.getDataRange().getValues();
       if (vals.length < 2) continue;
       for (var ri = 1; ri < vals.length; ri++) {
-        if (String(vals[ri][lrnCol]).trim() === cleanLrn) {
-          sh.getRange(ri + 1, 1, 1, row.length).setValues([row]);
+        if (String(vals[ri][lrnCol]).replace(/\D/g, "") === cleanLrn) {
+          var existingRange = sh.getRange(ri + 1, 1, 1, row.length);
+          existingRange.setValues([row]);
+          if (statusCol >= 0 && statusCol < row.length) {
+            var stCell = sh.getRange(ri + 1, statusCol + 1);
+            var stVal = String(row[statusCol] || "");
+            stCell.setFontWeight("bold");
+            if (stVal === "Enrolled") {
+              stCell.setBackground("#DCFCE7").setFontColor("#166534");
+            } else if (stVal === "Temporarily Enrolled") {
+              stCell.setBackground("#FEF3C7").setFontColor("#92400E");
+            } else {
+              stCell.setBackground("#F1F5F9").setFontColor("#334155");
+            }
+          }
           return;
         }
       }
     }
   }
 
-  // 2. Find an open batch tab (< 60 students), auto-incrementing Batch N if full
+  // 2. Find an open batch tab (< maxBatchSize students), auto-incrementing Batch N if full
   var baseTab = String(preferredTabName || "Grade 7 - Batch 1").replace(/\s*-\s*Batch\s*\d+$/i, "");
   var targetSheet = null;
   var assignedTabName = preferredTabName;
+  var maxRows = Number(maxBatchSize || 60) + 1;
 
   for (var batchNum = 1; batchNum <= 50; batchNum++) {
     var candidateName = baseTab + " - Batch " + batchNum;
@@ -601,7 +615,6 @@ function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn) 
       break;
     }
     var lastRow = candidate.getLastRow();
-    var maxRows = Number(up && up.maxBatchSize ? up.maxBatchSize : 60) + 1;
     // 1 header row + up to maxBatchSize student rows
     if (lastRow < maxRows) {
       targetSheet = candidate;

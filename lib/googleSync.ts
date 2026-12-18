@@ -267,6 +267,7 @@ export async function deleteStudentFromDrive(
           lrn: record.lrn,
         }),
         redirect: "follow",
+        signal: AbortSignal.timeout(10000),
       });
     } catch (err) {
       console.error("Apps Script delete_student error:", err);
@@ -295,15 +296,21 @@ export async function deleteStudentFromDrive(
 
 let lastDriveMergeAt = 0;
 const recentlyDeletedLrns = new Set<string>();
+const recentlyUpdatedLrns = new Map<string, number>();
 
 export function markLrnDeleted(lrn: string): void {
   const clean = lrn.replace(/\D/g, "");
   if (clean) recentlyDeletedLrns.add(clean);
 }
 
+export function markLrnUpdated(lrn: string): void {
+  const clean = lrn.replace(/\D/g, "");
+  if (clean) recentlyUpdatedLrns.set(clean, Date.now());
+}
+
 /**
- * Restores and merges any enrollment records from Google Drive that are missing in local SQLite
- * (essential on Vercel serverless where different requests may hit different instances).
+ * Restores and merges any enrollment records from Google Drive that are missing or updated
+ * compared to local SQLite (essential on Vercel serverless where requests hit different instances).
  */
 export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> {
   const existing = listEnrollments();
@@ -319,7 +326,7 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
     lastDriveMergeAt = now;
     const res = await fetch(
       `${appsScriptUrl}?schoolYear=${encodeURIComponent(SCHOOL_YEAR)}`,
-      { method: "GET", redirect: "follow" }
+      { method: "GET", redirect: "follow", signal: AbortSignal.timeout(6000) }
     );
     const data = (await res.json()) as {
       ok?: boolean;
@@ -327,22 +334,73 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
     };
     if (!data.ok || !Array.isArray(data.records)) return 0;
 
-    const existingLrns = new Set(existing.map((r) => r.lrn.replace(/\D/g, "")));
+    const existingByLrn = new Map<string, EnrollmentRecord>();
+    for (const r of existing) {
+      existingByLrn.set(r.lrn.replace(/\D/g, ""), r);
+    }
     let restored = 0;
     for (const row of data.records) {
       const lrn = String(row["LRN"] || "").replace(/\D/g, "");
       if (lrn.length !== 12) continue;
-      if (existingLrns.has(lrn) || recentlyDeletedLrns.has(lrn)) continue;
+      if (recentlyDeletedLrns.has(lrn)) continue;
+
+      const driveStatus: EnrollmentRecord["status"] =
+        row["STATUS"] === "Temporarily Enrolled"
+          ? "Temporarily Enrolled"
+          : row["STATUS"] === "Pending"
+          ? "Pending"
+          : "Enrolled";
+      const driveMissingPsa = row["MISSING PSA"] === "YES";
+      const driveMissingSf9 =
+        row["MISSING SF9 (REPORT CARD)"] === "YES" ||
+        row["MISSING SF10"] === "YES";
+      const driveMissingGoodMoral = row["MISSING GOOD MORAL"] === "YES";
+
+      const localRec = existingByLrn.get(lrn);
+      if (localRec) {
+        const updatedAtLocal = recentlyUpdatedLrns.get(lrn) ?? 0;
+        if (now - updatedAtLocal < 20000) {
+          continue;
+        }
+        const drivePhoto = row["DRIVE PHOTO LINK"] || "";
+        const driveSection = row["SECTION"] || "To Be Assigned";
+        const driveRoom = row["ROOM NUMBER"] || "To Be Assigned";
+        const driveTab = row["ASSIGNED TAB"] || "";
+        const driveEmailStatus = row["EMAIL STATUS"] || "";
+
+        if (
+          localRec.status !== driveStatus ||
+          localRec.missing_psa !== driveMissingPsa ||
+          localRec.missing_sf9 !== driveMissingSf9 ||
+          localRec.missing_good_moral !== driveMissingGoodMoral ||
+          (driveSection && localRec.section !== driveSection) ||
+          (driveRoom && localRec.room_number !== driveRoom) ||
+          (driveTab && localRec.assigned_tab !== driveTab) ||
+          (drivePhoto && !localRec.drive_photo_url)
+        ) {
+          updateEnrollment(localRec.id, {
+            status: driveStatus,
+            missing_psa: driveMissingPsa,
+            missing_sf9: driveMissingSf9,
+            missing_good_moral: driveMissingGoodMoral,
+            promised_submission_date:
+              row["PROMISED SUBMISSION DATE"] || localRec.promised_submission_date,
+            section: driveSection || localRec.section,
+            room_number: driveRoom || localRec.room_number,
+            assigned_tab: driveTab || localRec.assigned_tab,
+            drive_photo_url: drivePhoto || localRec.drive_photo_url,
+            email_status: driveEmailStatus || localRec.email_status,
+          });
+          restored++;
+        }
+        continue;
+      }
+
       try {
         const created = createEnrollment(
           {
             ticket_code: row["TICKET CODE"] || undefined,
-            status:
-              row["STATUS"] === "Temporarily Enrolled"
-                ? "Temporarily Enrolled"
-                : row["STATUS"] === "Pending"
-                ? "Pending"
-                : "Enrolled",
+            status: driveStatus,
             last_name: row["LAST NAME"] || "",
             first_name: row["FIRST NAME"] || "",
             middle_name: row["MIDDLE NAME"] || "",
@@ -409,7 +467,7 @@ export async function restoreEnrollmentsIfEmpty(force = false): Promise<number> 
               : "Pending Schedule",
         });
         restored++;
-        existingLrns.add(lrn);
+        existingByLrn.set(lrn, created);
       } catch {
         // skip duplicate LRN
       }
@@ -631,6 +689,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         schoolIdRenames: options?.schoolIdRenames,
       }),
       redirect: "follow",
+      signal: AbortSignal.timeout(25000),
     });
 
     const resultText = await res.text();

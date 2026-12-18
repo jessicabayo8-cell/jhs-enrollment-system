@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { verifyDocVerifyToken } from "@/lib/auth";
 import { getEnrollmentById, updateEnrollment } from "@/lib/db";
 import {
+  markLrnUpdated,
   restoreEnrollmentsIfEmpty,
+  syncEnrollmentDriveAndSheets,
   syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
 
@@ -100,12 +102,30 @@ export async function POST(request: NextRequest) {
       status: allClear ? "Enrolled" : "Temporarily Enrolled",
     });
 
-    after(async () => {
-      await syncEnrollmentDriveAndSheetsWithRetry(
-        { onlyRecordId: record.id, skipRosterDocx: true },
-        3
-      );
-    });
+    markLrnUpdated(record.lrn);
+
+    // Try a quick 4s Drive sync so other serverless instances immediately see "Enrolled";
+    // if slower or failed, retry in background via after() so the verify button never hangs.
+    let syncedImmediately = false;
+    try {
+      await Promise.race([
+        syncEnrollmentDriveAndSheets({ onlyRecordId: record.id, skipRosterDocx: true }).then(() => {
+          syncedImmediately = true;
+        }),
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ]);
+    } catch {
+      syncedImmediately = false;
+    }
+
+    if (!syncedImmediately) {
+      after(async () => {
+        await syncEnrollmentDriveAndSheetsWithRetry(
+          { onlyRecordId: record.id, skipRosterDocx: true },
+          3
+        );
+      });
+    }
 
     return NextResponse.json({
       success: true,

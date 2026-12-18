@@ -11,6 +11,7 @@ import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import { sendEnrollmentTicketEmail } from "@/lib/mailer";
 import {
   getLastSyncState,
+  markLrnUpdated,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
@@ -198,19 +199,20 @@ export async function POST(request: NextRequest) {
         ? updateEnrollment(created.id, { assigned_tab: assignedTab })
         : created) ?? created;
 
+    markLrnUpdated(immediateRecord.lrn);
     const requestOrigin = new URL(request.url).origin;
 
-    // Await Google Drive/Sheets sync BEFORE returning so the student immediately appears in Admin from any device.
-    // Send the email ticket asynchronously via after() so submission stays fast.
-    await syncEnrollmentDriveAndSheetsWithRetry(
-      {
-        onlyRecordId: immediateRecord.id,
-        skipRosterDocx: true,
-      },
-      3
-    );
-
+    // Sync to Google Drive/Sheets & send email ticket in the background via after()
+    // so parent/officer submission completes instantly without hanging.
     after(async () => {
+      await syncEnrollmentDriveAndSheetsWithRetry(
+        {
+          onlyRecordId: immediateRecord.id,
+          skipRosterDocx: true,
+        },
+        3
+      );
+
       const emailResult = await sendEnrollmentTicketEmail(
         immediateRecord,
         requestOrigin
