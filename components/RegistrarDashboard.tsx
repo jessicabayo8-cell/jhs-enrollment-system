@@ -85,6 +85,7 @@ export default function RegistrarDashboard({
     expiresInMinutes: number;
   } | null>(null);
   const [devPassModalOpen, setDevPassModalOpen] = useState(false);
+  const [devInfoModalOpen, setDevInfoModalOpen] = useState(false);
   const [newAdminPass, setNewAdminPass] = useState("");
   const [confirmAdminPass, setConfirmAdminPass] = useState("");
   const [savingAdminPass, setSavingAdminPass] = useState(false);
@@ -1721,6 +1722,71 @@ export default function RegistrarDashboard({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle System Developer Credit Footer (All Devices) */}
+      <footer className="flex flex-col items-center justify-between gap-2 border-t border-slate-200/70 pt-4 text-center text-[11px] text-slate-500 sm:flex-row sm:text-left">
+        <span>
+          Las Piñas CAA National High School • JHS Enrollment System
+        </span>
+        <button
+          type="button"
+          onClick={() => setDevInfoModalOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/80 px-3 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/80 hover:text-blue-800"
+        >
+          <User className="h-3 w-3 text-slate-400" />
+          System Developer Info
+        </button>
+      </footer>
+
+      {devInfoModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="System Developer Information"
+          onClick={() => setDevInfoModalOpen(false)}
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="h-1.5 w-full bg-gradient-to-r from-slate-700 via-blue-700 to-indigo-700" />
+            <button
+              type="button"
+              onClick={() => setDevInfoModalOpen(false)}
+              aria-label="Close developer info"
+              className="absolute right-3.5 top-4 rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:items-center sm:text-left">
+              <div className="w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-slate-200 bg-slate-100 shadow-md sm:w-32">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/assets/developer.jpg"
+                  alt="Randy A. De Guzman"
+                  className="h-auto w-full object-contain"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  System Developer
+                </span>
+                <h3 className="mt-1.5 text-base font-extrabold tracking-wide text-slate-900">
+                  RANDY A. DE GUZMAN
+                </h3>
+                <p className="text-xs font-bold text-blue-700">
+                  TEACHER II • English Teacher
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Las Piñas CAA National High School
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       )}
