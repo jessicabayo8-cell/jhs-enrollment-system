@@ -100,20 +100,31 @@ const TOUR_STEPS: TourStep[] = [
     requiredViewMode: "tabs",
   },
   {
+    id: "grade-batch-switcher",
+    target: "grade-batch-switcher",
+    title: "8. Filter by Grade Level (Grades 7–10) & Spot Unassigned Batches",
+    desktopDescription:
+      "Use the Grade Level filter bar (All, Grade 7, Grade 8, Grade 9, Grade 10) to view batches per grade. Each batch pill shows Male/Female counts and whether it already has a Section (green) or is still Unassigned (amber).",
+    mobileDescription:
+      "Tap Grade 7, 8, 9, or 10 to filter batches on your phone. Green pills already have a Section; amber pills still say Unassigned.",
+    tip: "Works for ALL grade levels (Grades 7–10) and Transferees!",
+    requiredViewMode: "tabs",
+  },
+  {
     id: "assign-section",
     target: "assign-section-form",
-    title: "8. How to Assign Section & Room Number",
+    title: "9. Assign Batch, Section & Room Number (Grades 7–10)",
     desktopDescription:
-      "Select a batch tab above (e.g. Grade 7 - Batch 1), type the Section Name (e.g. '7 - Appreciation') and Room # (e.g. 'L-206'), then click 'Assign'. All 60 students in that batch are updated AND the SCHOOL ID folder in Google Drive renames in real time with no refresh!",
+      "Pick any Target Grade & Batch from the dropdown (e.g. Grade 7 - Batch 1, Grade 8 - Batch 1, Grade 9, or Grade 10), type the Section Name and Room Number, then click 'Assign Section & Sync Drive'. All 60 students update AND the Google Drive SCHOOL ID folder renames in real time!",
     mobileDescription:
-      "Pick a batch tab, enter the Section (e.g. '7 - Appreciation') and Room # (e.g. 'L-206'), then tap 'Assign'. All students and the Google Drive SCHOOL ID folder rename immediately!",
-    tip: "Once assigned, 'Batch 1 (1st 60)' in Google Drive's SCHOOL ID folder automatically becomes '7 - Appreciation (Room L-206) - Batch 1'.",
+      "Choose the Target Grade & Batch (Grades 7–10), enter the Section Name and Room #, and tap 'Assign Section & Sync Drive'. Both the roster and Google Drive SCHOOL ID folder update immediately.",
+    tip: "Example: Assigning '8 - Rizal' Room '104' renames SCHOOL ID/Grade 8/Batch 1 (1st 60) to '8 - Rizal (Room 104) - Batch 1' with zero refresh.",
     requiredViewMode: "tabs",
   },
   {
     id: "batch-downloads",
     target: "batch-downloads",
-    title: "9. Download A4 Class Roster (.docx) & CSV",
+    title: "10. Download A4 Class Roster (.docx) & CSV",
     desktopDescription:
       "After assigning a section, click 'Download Class/Batch Roster (.docx)' to get an A4 printable list (with Section, Room #, Male/Female counts, and two-column student table) ready for classroom doors, or export the tab as CSV.",
     mobileDescription:
