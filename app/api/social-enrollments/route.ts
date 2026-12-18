@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await restoreEnrollmentsIfEmpty(true);
+    await restoreEnrollmentsIfEmpty(false);
 
     const payload: EnrollmentFormPayload = {
       last_name: String(body.last_name),

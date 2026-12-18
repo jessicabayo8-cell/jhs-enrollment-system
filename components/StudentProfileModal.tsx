@@ -279,12 +279,6 @@ export default function StudentProfileModal({
                   Source: {record.registration_source}
                   {record.parent_id_type ? ` • ID Type: ${record.parent_id_type}` : ""}
                 </span>
-                <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800">
-                  Attendance: {record.attendance_status || "Pending Schedule"}
-                  {record.scheduled_visit_date
-                    ? ` (${formatReadableDate(record.scheduled_visit_date)})`
-                    : ""}
-                </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

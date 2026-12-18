@@ -430,8 +430,12 @@ export async function syncEnrollmentDriveAndSheets(options?: {
   skipRosterDocx?: boolean;
   schoolIdRenames?: SchoolIdFolderRename[];
 }): Promise<DriveSyncSummary> {
-  // Always merge latest records from Google Drive before syncing so students from other links/instances are never lost
-  await restoreEnrollmentsIfEmpty(true);
+  // For full-roster syncs, merge latest records from Google Drive first.
+  // For single-student submissions (onlyRecordId), skip the extra GET roundtrip for fast submit;
+  // Code.gs uses atomic upsertStudentRowToSpreadsheet so existing Drive records are never overwritten.
+  if (!options?.onlyRecordId) {
+    await restoreEnrollmentsIfEmpty(true);
+  }
   const allRecords = listEnrollments();
   const tabGroups = buildSpreadsheetTabGroups(allRecords);
 
@@ -590,16 +594,19 @@ export async function syncEnrollmentDriveAndSheets(options?: {
       };
     }
 
-    // Always include full tabsPayload (never send empty []) so even older Code.gs deployments never clear sheets
-    const tabsPayload = tabGroups.map((group) => ({
-      tabName: group.tabName,
-      rows: [
-        Array.from(EXACT_SPREADSHEET_HEADERS),
-        ...group.students.map((s) =>
-          enrollmentToSpreadsheetRow(s, group.tabName)
-        ),
-      ],
-    }));
+    // For single-student fast submit, rely on Code.gs upsertStudent so we don't rewrite all sheets;
+    // for full sync, send the complete tabsPayload.
+    const tabsPayload = singleTargetRecord
+      ? []
+      : tabGroups.map((group) => ({
+          tabName: group.tabName,
+          rows: [
+            Array.from(EXACT_SPREADSHEET_HEADERS),
+            ...group.students.map((s) =>
+              enrollmentToSpreadsheetRow(s, group.tabName)
+            ),
+          ],
+        }));
 
     const res = await fetch(appsScriptUrl, {
       method: "POST",

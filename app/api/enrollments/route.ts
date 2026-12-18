@@ -160,8 +160,8 @@ export async function POST(request: NextRequest) {
       id_photo: String(body.id_photo ?? ""),
     };
 
-    // Restore existing students from Google Drive before inserting so earlier students are never overwritten on serverless hosts
-    await restoreEnrollmentsIfEmpty(true);
+    // Fast local restore only if this serverless instance has 0 records
+    await restoreEnrollmentsIfEmpty(false);
 
     const created = createEnrollment(payload, "Sending email ticket...");
 

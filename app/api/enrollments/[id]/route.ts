@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
   deleteEnrollment,
@@ -11,6 +11,7 @@ import {
   markLrnDeleted,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
+  syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
 import type {
   AttendanceStatus,
@@ -81,13 +82,15 @@ export async function PATCH(
       return NextResponse.json({ error: "Enrollment not found." }, { status: 404 });
     }
 
-    try {
-      await syncEnrollmentDriveAndSheets();
-    } catch (syncErr) {
-      console.error("Auto-sync after PATCH failed:", syncErr);
-    }
+    // Sync updated record to Google Drive & Sheets in the background so Admin edits/status changes feel instant
+    after(async () => {
+      await syncEnrollmentDriveAndSheetsWithRetry(
+        { onlyRecordId: numericId, skipRosterDocx: true },
+        3
+      );
+    });
 
-    return NextResponse.json({ enrollment: getEnrollmentById(numericId) ?? updated });
+    return NextResponse.json({ enrollment: updated });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.toLowerCase().includes("unique") && msg.toLowerCase().includes("lrn")) {

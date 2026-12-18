@@ -49,10 +49,10 @@ const TOUR_STEPS: TourStep[] = [
     target: "view-tabs",
     title: "3. Switch Views: Walk-In, FB Post & Drive Tabs",
     desktopDescription:
-      "Switch between All Enrollees, Official FB Post Link registrations (with Parent ID & attendance tracking), and 60-Student Tabs & Drive Sync.",
+      "Switch between All Enrollees, Official FB Post Link registrations (with Parent ID verification docs), and 60-Student Tabs & Drive Sync.",
     mobileDescription:
       "Tap these pills to switch between All Enrollees, Official FB Post Link registrants, and 60-Student Drive Tabs.",
-    tip: "Use 'Official FB Post Link' to schedule physical school visits and mark Showed Up / No Show.",
+    tip: "Official FB Post Link registrants start as Temporarily Enrolled until the team promotes them to Enrolled.",
     requiredViewMode: "records",
   },
   {

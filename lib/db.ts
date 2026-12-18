@@ -209,7 +209,10 @@ export function createEnrollment(
     payload.missing_psa || payload.missing_sf9 || payload.missing_good_moral
   );
   const initialStatus: EnrollmentStatus =
-    payload.status ?? (hasMissingDocs ? "Temporarily Enrolled" : "Enrolled");
+    payload.status ??
+    (payload.registration_source === "Official FB Post Link" || hasMissingDocs
+      ? "Temporarily Enrolled"
+      : "Enrolled");
 
   const stmt = db.prepare(`
     INSERT INTO enrollments (

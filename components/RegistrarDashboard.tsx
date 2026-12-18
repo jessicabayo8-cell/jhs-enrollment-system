@@ -38,7 +38,6 @@ import AdminWalkthroughTour from "./AdminWalkthroughTour";
 import { useFeedback } from "./FeedbackProvider";
 import { formatReadableDate, resolveStudentPhotoSrc } from "@/lib/photoUtils";
 import type {
-  AttendanceStatus,
   DriveSyncSummary,
   EnrollmentRecord,
   EnrollmentStats,
@@ -241,35 +240,11 @@ export default function RegistrarDashboard({
     }))
     .filter((g) => g.students.length > 0);
 
-  const handleAttendanceUpdate = async (
-    id: number,
-    updates: {
-      scheduled_visit_date?: string;
-      attendance_status?: AttendanceStatus;
-    }
-  ) => {
-    const res = await fetch(`/api/enrollments/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updates),
-    });
-    if (res.ok) {
-      toast({
-        type: "success",
-        title: "Schedule / Attendance Updated",
-        message: "Saved and synced to Google Sheets.",
-      });
-      fetchDashboard(true);
-    } else {
-      toast({
-        type: "error",
-        title: "Update Failed",
-        message: "Could not save schedule or attendance.",
-      });
-    }
-  };
-
   const handleStatusChange = async (id: number, status: EnrollmentStatus) => {
+    // Optimistic UI update so status changes feel instantaneous
+    setRecords((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status } : r))
+    );
     const res = await fetch(`/api/enrollments/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -281,8 +256,9 @@ export default function RegistrarDashboard({
         title: "Status Updated",
         message: `Learner marked as ${status}.`,
       });
-      fetchDashboard();
+      fetchDashboard(true);
     } else {
+      fetchDashboard(true);
       toast({
         type: "error",
         title: "Update Failed",
@@ -1116,6 +1092,12 @@ export default function RegistrarDashboard({
                                     </option>
                                     <option value="Pending">Pending</option>
                                   </select>
+                                  {r.registration_source ===
+                                    "Official FB Post Link" && (
+                                    <span className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">
+                                      Official FB Post Link
+                                    </span>
+                                  )}
                                   {r.status === "Temporarily Enrolled" && (
                                     <button
                                       type="button"
@@ -1409,57 +1391,11 @@ export default function RegistrarDashboard({
                                       </select>
                                       {r.registration_source ===
                                         "Official FB Post Link" && (
-                                        <div className="mt-1 flex flex-col gap-1 rounded-lg border border-blue-200 bg-blue-50/70 p-1.5 text-[10px]">
-                                          <span className="font-bold text-blue-800">
-                                            Official FB Post Link
-                                          </span>
-                                          <input
-                                            type="date"
-                                            value={r.scheduled_visit_date || ""}
-                                            onChange={(e) =>
-                                              handleAttendanceUpdate(r.id, {
-                                                scheduled_visit_date:
-                                                  e.target.value,
-                                                attendance_status:
-                                                  r.attendance_status ===
-                                                  "Pending Schedule"
-                                                    ? "Scheduled"
-                                                    : r.attendance_status,
-                                              })
-                                            }
-                                            className="rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px]"
-                                            title="Schedule School Visit Date"
-                                          />
-                                          <select
-                                            value={
-                                              r.attendance_status ||
-                                              "Pending Schedule"
-                                            }
-                                            onChange={(e) =>
-                                              handleAttendanceUpdate(r.id, {
-                                                attendance_status: e.target
-                                                  .value as AttendanceStatus,
-                                              })
-                                            }
-                                            className="rounded border border-blue-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold"
-                                            aria-label="Attendance status"
-                                          >
-                                            <option value="Pending Schedule">
-                                              Pending Schedule
-                                            </option>
-                                            <option value="Scheduled">
-                                              Scheduled
-                                            </option>
-                                            <option value="Showed Up">
-                                              ✓ Showed Up
-                                            </option>
-                                            <option value="No Show">
-                                              ✕ No Show
-                                            </option>
-                                          </select>
-                                        </div>
+                                        <span className="mt-0.5 inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                                          Official FB Post Link
+                                        </span>
                                       )}
-                                      {r.status === "Temporarily Enrolled" && (
+                                  {r.status === "Temporarily Enrolled" && (
                                         <button
                                           type="button"
                                           onClick={() =>
