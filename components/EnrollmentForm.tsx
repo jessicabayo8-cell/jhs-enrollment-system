@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import IdPhotoCapture from "./IdPhotoCapture";
+import PromisedDatePicker from "./PromisedDatePicker";
 import { useFeedback } from "./FeedbackProvider";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/formDraft";
 import type {
@@ -916,16 +917,14 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                     Promised Submission Date{" "}
                     <span className="text-rose-600">*</span>
                   </label>
-                  <input
+                  <PromisedDatePicker
                     id="promised_submission_date"
-                    type="date"
                     required
-                    min={new Date().toISOString().split("T")[0]}
                     value={form.promised_submission_date}
-                    onChange={(e) =>
-                      updateField("promised_submission_date", e.target.value)
+                    onChange={(next) =>
+                      updateField("promised_submission_date", next)
                     }
-                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20 sm:max-w-xs"
+                    className="sm:max-w-xs"
                   />
                 </div>
               )}

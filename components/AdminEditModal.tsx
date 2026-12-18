@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Loader2, Save, X } from "lucide-react";
 import { useFeedback } from "./FeedbackProvider";
 import IdPhotoCapture from "./IdPhotoCapture";
+import PromisedDatePicker from "./PromisedDatePicker";
 import type {
   EnrollmentRecord,
   EnrollmentStatus,
@@ -529,17 +530,18 @@ export default function AdminEditModal({
                 <span className="text-xs font-bold uppercase text-amber-900">
                   Promised Date:
                 </span>
-                <input
-                  type="date"
-                  value={form.promised_submission_date}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      promised_submission_date: e.target.value,
-                    })
-                  }
-                  className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-sm"
-                />
+                <div className="w-56">
+                  <PromisedDatePicker
+                    minDate="2025-01-01"
+                    value={form.promised_submission_date}
+                    onChange={(next) =>
+                      setForm({
+                        ...form,
+                        promised_submission_date: next,
+                      })
+                    }
+                  />
+                </div>
               </div>
             </div>
           </div>

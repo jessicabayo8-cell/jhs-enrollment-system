@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import SmartDocumentCapture from "./SmartDocumentCapture";
+import PromisedDatePicker from "./PromisedDatePicker";
 import { useFeedback } from "./FeedbackProvider";
 import { clearFormDraft, loadFormDraft, saveFormDraft } from "@/lib/formDraft";
 import type {
@@ -755,15 +756,12 @@ export default function SocialEnrollmentForm({
                     Promised Date to Submit PSA Birth Certificate{" "}
                     <span className="text-rose-600">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <PromisedDatePicker
                     required
-                    min={new Date().toISOString().slice(0, 10)}
                     value={form.promised_submission_date}
-                    onChange={(e) =>
-                      updateField("promised_submission_date", e.target.value)
+                    onChange={(next) =>
+                      updateField("promised_submission_date", next)
                     }
-                    className="min-h-[46px] w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                   <p className="mt-1.5 text-[11px] text-amber-900">
                     Select the date when you can bring your child&apos;s PSA
