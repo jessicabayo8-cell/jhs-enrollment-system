@@ -80,45 +80,54 @@ function doPost(e) {
 
     // Action 2: Delete a specific student's row(s) and Drive files (ID photo & Kasunduan)
     if (data.action === "delete_student") {
-      var targetLrn = String(data.lrn || "").trim();
-      var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
-      if (rootIt.hasNext() && targetLrn) {
-        var rf = rootIt.next();
-        trashMatchingFilesRecursively(rf, targetLrn);
+      var delLock = LockService.getScriptLock();
+      delLock.waitLock(25000);
+      try {
+        var targetLrn = String(data.lrn || "").trim();
+        var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
+        if (rootIt.hasNext() && targetLrn) {
+          var rf = rootIt.next();
+          trashMatchingFilesRecursively(rf, targetLrn);
 
-        var ssName = schoolYear + " JHS Master Enrollment";
-        var ssIt = rf.getFilesByName(ssName);
-        if (ssIt.hasNext()) {
-          var ssDel = SpreadsheetApp.openById(ssIt.next().getId());
-          var allSheets = ssDel.getSheets();
-          for (var si = 0; si < allSheets.length; si++) {
-            var sh = allSheets[si];
-            var vals = sh.getDataRange().getValues();
-            if (vals.length < 2) continue;
-            var hdrs = vals[0];
-            var lrnCol = -1;
-            for (var hi = 0; hi < hdrs.length; hi++) {
-              if (String(hdrs[hi]).trim().toUpperCase() === "LRN") {
-                lrnCol = hi;
-                break;
+          var ssName = schoolYear + " JHS Master Enrollment";
+          var ssIt = rf.getFilesByName(ssName);
+          if (ssIt.hasNext()) {
+            var ssDel = SpreadsheetApp.openById(ssIt.next().getId());
+            var allSheets = ssDel.getSheets();
+            for (var si = 0; si < allSheets.length; si++) {
+              var sh = allSheets[si];
+              var vals = sh.getDataRange().getValues();
+              if (vals.length < 2) continue;
+              var hdrs = vals[0];
+              var lrnCol = -1;
+              for (var hi = 0; hi < hdrs.length; hi++) {
+                if (String(hdrs[hi]).trim().toUpperCase() === "LRN") {
+                  lrnCol = hi;
+                  break;
+                }
               }
-            }
-            if (lrnCol >= 0) {
-              for (var ri = vals.length - 1; ri >= 1; ri--) {
-                if (String(vals[ri][lrnCol]).trim() === targetLrn) {
-                  sh.deleteRow(ri + 1);
+              if (lrnCol >= 0) {
+                for (var ri = vals.length - 1; ri >= 1; ri--) {
+                  if (String(vals[ri][lrnCol]).trim() === targetLrn) {
+                    sh.deleteRow(ri + 1);
+                  }
                 }
               }
             }
           }
         }
+        return ContentService.createTextOutput(
+          JSON.stringify({ ok: true, deletedLrn: targetLrn })
+        ).setMimeType(ContentService.MimeType.JSON);
+      } finally {
+        delLock.releaseLock();
       }
-      return ContentService.createTextOutput(
-        JSON.stringify({ ok: true, deletedLrn: targetLrn })
-      ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // Action 3: Full Sync (Folders, Photos, .docx, and Master Sheet Tabs)
+    // Action 3: Full Sync (Folders, Photos, .docx, and Master Sheet Tabs) with Concurrency Lock
+    var syncLock = LockService.getScriptLock();
+    syncLock.waitLock(25000);
+    try {
     var rootFolder = getOrCreateFolder(DriveApp.getRootFolder(), rootName);
     var photosUploaded = 0;
     var docsUploaded = 0;
@@ -168,11 +177,12 @@ function doPost(e) {
         var tab = tabs[t];
         activeTabNames[tab.tabName] = true;
         var sheet = ss.getSheetByName(tab.tabName);
+        var isNewSheet = false;
         if (!sheet) {
           sheet = ss.insertSheet(tab.tabName);
+          isNewSheet = true;
         }
         sheet.clearContents();
-        sheet.clearFormats();
         if (tab.rows && tab.rows.length > 0) {
           var numRows = tab.rows.length;
           var numCols = tab.rows[0].length;
@@ -193,35 +203,56 @@ function doPost(e) {
           headerRange.setWrap(true);
           sheet.setRowHeight(1, 32);
 
-          // Alternating zebra shading & status color-coding
+          // Batch zebra shading & status color-coding (single API call per property instead of row-by-row)
           if (numRows > 1) {
             var statusColIdx = -1;
             for (var hc = 0; hc < numCols; hc++) {
               if (String(tab.rows[0][hc]).trim().toUpperCase() === "STATUS") {
-                statusColIdx = hc + 1;
+                statusColIdx = hc;
                 break;
               }
             }
-            for (var rIdx = 2; rIdx <= numRows; rIdx++) {
-              var rowRange = sheet.getRange(rIdx, 1, 1, numCols);
-              rowRange.setBackground(rIdx % 2 === 0 ? "#FFFFFF" : "#F8FAFC");
-              if (statusColIdx > 0) {
-                var stVal = String(tab.rows[rIdx - 1][statusColIdx - 1] || "");
-                var stCell = sheet.getRange(rIdx, statusColIdx);
-                stCell.setFontWeight("bold");
-                stCell.setHorizontalAlignment("center");
-                if (stVal === "Enrolled") {
-                  stCell.setBackground("#DCFCE7");
-                  stCell.setFontColor("#166534");
-                } else if (stVal === "Temporarily Enrolled") {
-                  stCell.setBackground("#FEF3C7");
-                  stCell.setFontColor("#92400E");
+            var dataRowsCount = numRows - 1;
+            var bgMatrix = [];
+            var fcMatrix = [];
+            var fwMatrix = [];
+            for (var rIdx = 1; rIdx < numRows; rIdx++) {
+              var rowBg = (rIdx + 1) % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
+              var bgRow = [];
+              var fcRow = [];
+              var fwRow = [];
+              for (var cIdx = 0; cIdx < numCols; cIdx++) {
+                var cellBg = rowBg;
+                var cellFc = "#0F172A";
+                var cellFw = "normal";
+                if (cIdx === statusColIdx) {
+                  var stVal = String(tab.rows[rIdx][cIdx] || "");
+                  cellFw = "bold";
+                  if (stVal === "Enrolled") {
+                    cellBg = "#DCFCE7";
+                    cellFc = "#166534";
+                  } else if (stVal === "Temporarily Enrolled") {
+                    cellBg = "#FEF3C7";
+                    cellFc = "#92400E";
+                  }
                 }
+                bgRow.push(cellBg);
+                fcRow.push(cellFc);
+                fwRow.push(cellFw);
               }
+              bgMatrix.push(bgRow);
+              fcMatrix.push(fcRow);
+              fwMatrix.push(fwRow);
             }
+            var dataRange = sheet.getRange(2, 1, dataRowsCount, numCols);
+            dataRange.setBackgrounds(bgMatrix);
+            dataRange.setFontColors(fcMatrix);
+            dataRange.setFontWeights(fwMatrix);
           }
 
-          sheet.autoResizeColumns(1, numCols);
+          if (isNewSheet) {
+            sheet.autoResizeColumns(1, numCols);
+          }
         }
       }
 
@@ -246,6 +277,9 @@ function doPost(e) {
         photoLinks: photoLinks,
       })
     ).setMimeType(ContentService.MimeType.JSON);
+    } finally {
+      syncLock.releaseLock();
+    }
   } catch (err) {
     return ContentService.createTextOutput(
       JSON.stringify({ ok: false, error: String(err) })

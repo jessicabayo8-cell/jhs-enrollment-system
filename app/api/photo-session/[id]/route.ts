@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { verifyPhotoSessionToken } from "@/lib/auth";
 import { getAppSetting, getPhotoSession, upsertPhotoSession } from "@/lib/db";
 
@@ -142,20 +142,23 @@ export async function POST(
 
     const appsScriptUrl = getAppsScriptUrl();
     if (appsScriptUrl) {
-      try {
-        await fetch(appsScriptUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "save_photo_session",
-            sessionId: cleanId,
-            id_photo: body.id_photo,
-          }),
-          redirect: "follow",
-        });
-      } catch {
-        // Non-fatal if Apps Script not updated yet
-      }
+      const photoPayload = body.id_photo;
+      after(async () => {
+        try {
+          await fetch(appsScriptUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "save_photo_session",
+              sessionId: cleanId,
+              id_photo: photoPayload,
+            }),
+            redirect: "follow",
+          });
+        } catch {
+          // Non-fatal if Apps Script not updated yet
+        }
+      });
     }
 
     return NextResponse.json({ ok: true });

@@ -811,3 +811,29 @@ export async function syncEnrollmentDriveAndSheets(options?: {
   writeSavedState(summary);
   return summary;
 }
+
+export async function syncEnrollmentDriveAndSheetsWithRetry(
+  options?: {
+    onlyRecordId?: number;
+    skipRosterDocx?: boolean;
+  },
+  maxRetries = 3
+): Promise<DriveSyncSummary | null> {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await syncEnrollmentDriveAndSheets(options);
+    } catch (err) {
+      lastError = err;
+      if (attempt < maxRetries) {
+        const delayMs = attempt * 700;
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+    }
+  }
+  console.error(
+    `Drive/Sheets sync failed after ${maxRetries} attempts:`,
+    lastError
+  );
+  return null;
+}

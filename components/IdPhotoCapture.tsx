@@ -167,7 +167,7 @@ export default function IdPhotoCapture({
       } finally {
         pollingInFlightRef.current = false;
       }
-    }, 1800);
+    }, 650);
 
     return () => {
       cancelled = true;

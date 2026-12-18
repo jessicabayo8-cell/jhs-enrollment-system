@@ -20,6 +20,31 @@ interface StudentInfo {
   sex?: string;
 }
 
+async function optimizeHdSchoolIdPhoto(dataUrl: string): Promise<string> {
+  // Crisp 640x800 HD 4:5 School ID portrait (~60-80KB) so it fits in a single fast cache entry
+  if (dataUrl.length <= 92_000) return dataUrl;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const targetW = 640;
+      const targetH = 800;
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      resolve(canvas.toDataURL("image/jpeg", 0.86));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 function PhotoCaptureContent() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -77,6 +102,7 @@ function PhotoCaptureContent() {
 
     setSyncing(true);
     try {
+      const optimizedPhoto = await optimizeHdSchoolIdPhoto(photo);
       const res = await fetch(
         `/api/photo-session/${encodeURIComponent(sessionId)}`,
         {
@@ -84,7 +110,7 @@ function PhotoCaptureContent() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             token: infoToken,
-            id_photo: photo,
+            id_photo: optimizedPhoto,
           }),
         }
       );

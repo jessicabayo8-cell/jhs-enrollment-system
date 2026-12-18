@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession, verifyQrToken } from "@/lib/auth";
 import {
   createEnrollment,
@@ -9,7 +9,7 @@ import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import { sendEnrollmentTicketEmail } from "@/lib/mailer";
 import {
   restoreEnrollmentsIfEmpty,
-  syncEnrollmentDriveAndSheets,
+  syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
 import type { EnrollmentFormPayload } from "@/lib/types";
 
@@ -175,41 +175,50 @@ export async function POST(request: NextRequest) {
 
     const requestOrigin = new URL(request.url).origin;
 
-    // Guarantee both Email Ticket delivery and Google Drive/Sheets sync complete reliably
-    // before returning so zero students are ever missed on serverless hosts like Vercel.
-    const [emailResult, syncResult] = await Promise.all([
-      sendEnrollmentTicketEmail(immediateRecord, requestOrigin).catch((err) => {
-        console.error("Ticket email error:", err);
-        return {
+    // Schedule Email Ticket delivery + Google Drive/Sheets sync (with 3x retry) via Next.js after()
+    // so the user gets an instant response while Drive & Email run reliably in the background.
+    after(async () => {
+      const [emailResult] = await Promise.all([
+        sendEnrollmentTicketEmail(immediateRecord, requestOrigin).catch(
+          (err) => {
+            console.error("Ticket email error:", err);
+            return {
+              sent: false,
+              statusLabel: "Email Failed (Ticket Saved)",
+              detail: err instanceof Error ? err.message : "Email error",
+              hasKasunduanAttachment: Boolean(
+                immediateRecord.missing_psa ||
+                  immediateRecord.missing_sf9 ||
+                  immediateRecord.missing_good_moral
+              ),
+            };
+          }
+        ),
+        syncEnrollmentDriveAndSheetsWithRetry({
+          onlyRecordId: immediateRecord.id,
+          skipRosterDocx: true,
+        }),
+      ]);
+
+      updateEnrollment(immediateRecord.id, {
+        email_status: emailResult.statusLabel,
+      });
+    });
+
+    return NextResponse.json(
+      {
+        enrollment: immediateRecord,
+        emailResult: {
           sent: false,
-          statusLabel: "Email Failed (Ticket Saved)",
-          detail: err instanceof Error ? err.message : "Email error",
+          statusLabel: "Sending email ticket...",
+          detail:
+            "Your Enrollment Ticket is being emailed and synced to Google Drive.",
           hasKasunduanAttachment: Boolean(
             immediateRecord.missing_psa ||
               immediateRecord.missing_sf9 ||
               immediateRecord.missing_good_moral
           ),
-        };
-      }),
-      syncEnrollmentDriveAndSheets({
-        onlyRecordId: immediateRecord.id,
-        skipRosterDocx: true,
-      }).catch((err) => {
-        console.error("Drive/Sheets sync error:", err);
-        return null;
-      }),
-    ]);
-
-    const finalRecord =
-      updateEnrollment(immediateRecord.id, {
-        email_status: emailResult.statusLabel,
-      }) ?? immediateRecord;
-
-    return NextResponse.json(
-      {
-        enrollment: finalRecord,
-        emailResult,
-        syncSummary: syncResult,
+        },
       },
       { status: 201 }
     );
