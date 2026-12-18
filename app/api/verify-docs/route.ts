@@ -1,10 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { verifyDocVerifyToken } from "@/lib/auth";
 import { getEnrollmentById, updateEnrollment } from "@/lib/db";
 import {
   restoreEnrollmentsIfEmpty,
-  syncEnrollmentDriveAndSheets,
+  syncEnrollmentDriveAndSheetsWithRetry,
 } from "@/lib/googleSync";
 
 export async function GET(request: NextRequest) {
@@ -100,11 +100,12 @@ export async function POST(request: NextRequest) {
       status: allClear ? "Enrolled" : "Temporarily Enrolled",
     });
 
-    try {
-      await syncEnrollmentDriveAndSheets();
-    } catch (syncErr) {
-      console.error("Sync after verify-docs failed:", syncErr);
-    }
+    after(async () => {
+      await syncEnrollmentDriveAndSheetsWithRetry(
+        { onlyRecordId: record.id, skipRosterDocx: true },
+        3
+      );
+    });
 
     return NextResponse.json({
       success: true,

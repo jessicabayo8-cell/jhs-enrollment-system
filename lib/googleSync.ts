@@ -20,7 +20,7 @@ import {
 } from "./grouping";
 import type { DriveSyncSummary, EnrollmentRecord } from "./types";
 
-const SCHOOL_YEAR = process.env.SCHOOL_YEAR || "SY 2026-2027";
+const SCHOOL_YEAR = process.env.SCHOOL_YEAR || "SY 2027-2028";
 const DATA_DIR =
   process.env.DATA_DIR ||
   (process.env.VERCEL
@@ -463,6 +463,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
 
     const filesPayload: Array<{
       recordId?: number;
+      lrn?: string;
       kind: "photo" | "doc";
       folderPath: string;
       filename: string;
@@ -492,6 +493,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
           const photoFolder = `SCHOOL ID/${record.grade_level}/${batchFolder}`;
           filesPayload.push({
             recordId: record.id,
+            lrn: record.lrn,
             kind: "photo",
             folderPath: photoFolder,
             filename: `${record.lrn}_${sanitizeFilename(record.last_name)}.jpg`,

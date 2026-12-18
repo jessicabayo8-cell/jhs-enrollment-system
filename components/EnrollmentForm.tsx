@@ -725,7 +725,7 @@ export default function EnrollmentForm({ onSubmitted }: EnrollmentFormProps) {
                     <strong>Existing School eCD Learner:</strong> Your name is
                     already in the school&apos;s eCD masterlist (Grades 8–10
                     Regular). Submitting this form confirms &amp; updates your
-                    enrollment for SY 2026–2027.
+                    enrollment for SY 2027–2028.
                   </p>
                 )}
               </div>

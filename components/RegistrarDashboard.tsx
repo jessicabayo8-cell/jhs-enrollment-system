@@ -141,7 +141,6 @@ export default function RegistrarDashboard({
         margin: 2,
         color: { dark: "#0f172a", light: "#ffffff" },
       });
-      await navigator.clipboard.writeText(scanUrl);
       setDeskPinModal({
         studentName: `${record.last_name}, ${record.first_name}`,
         lrn: record.lrn,
@@ -151,6 +150,7 @@ export default function RegistrarDashboard({
         pin,
         expiresInMinutes: data.expiresInMinutes ?? 15,
       });
+      navigator.clipboard?.writeText(scanUrl).catch(() => {});
       toast({
         type: "success",
         title: `Verify QR & Link Ready (PIN: ${pin})`,

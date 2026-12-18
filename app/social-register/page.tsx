@@ -70,7 +70,7 @@ function SocialRegisterShell() {
             />
             <div className="min-w-0">
               <p className="truncate text-[10px] font-extrabold uppercase tracking-wider text-blue-700 sm:text-xs lg:text-sm">
-                Las Piñas CAA National High School • SY 2026–2027
+                Las Piñas CAA National High School • SY 2027–2028
               </p>
               <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900 sm:text-xl lg:text-2xl">
                 Official FB Post Enrollment Link

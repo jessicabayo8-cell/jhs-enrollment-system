@@ -75,7 +75,7 @@ function doPost(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    var schoolYear = data.schoolYear || "SY 2026-2027";
+    var schoolYear = data.schoolYear || "SY 2027-2028";
     var rootName = schoolYear + " JHS Enrollment";
 
     // Action 2: Delete a specific student's row(s) and Drive files (ID photo & Kasunduan)
@@ -148,6 +148,7 @@ function doPost(e) {
     var photosUploaded = 0;
     var docsUploaded = 0;
     var photoLinks = {};
+    var photoLinksByLrn = {};
 
     var files = data.files || [];
     for (var i = 0; i < files.length; i++) {
@@ -172,7 +173,11 @@ function doPost(e) {
           // Ignore if domain policy restricts link sharing
         }
         photosUploaded++;
-        photoLinks[f.recordId] = "https://drive.google.com/thumbnail?id=" + driveFile.getId() + "&sz=w600";
+        var thumbUrl = "https://drive.google.com/thumbnail?id=" + driveFile.getId() + "&sz=w600";
+        photoLinks[f.recordId] = thumbUrl;
+        if (f.lrn) {
+          photoLinksByLrn[String(f.lrn).trim()] = thumbUrl;
+        }
       } else {
         docsUploaded++;
       }
@@ -235,6 +240,28 @@ function doPost(e) {
       var gradeSsUp = getOrCreateSpreadsheet(targetGradeFolder, (up.gradeLevel || "Grade 7") + " - Enrolled Students");
       upsertStudentRowToSpreadsheet(gradeSsUp, up.targetTab, up.headers, rowCopy, up.lrn);
     } else {
+      // Inject newly uploaded photoLinks into tabs BEFORE writing Master & Grade spreadsheets
+      for (var ti = 0; ti < tabs.length; ti++) {
+        var tabObj = tabs[ti];
+        if (!tabObj.rows || tabObj.rows.length < 2) continue;
+        var tHeaders = tabObj.rows[0];
+        var tLrnCol = -1;
+        var tPhotoCol = -1;
+        for (var th = 0; th < tHeaders.length; th++) {
+          var hUp = String(tHeaders[th]).trim().toUpperCase();
+          if (hUp === "LRN") tLrnCol = th;
+          if (hUp === "DRIVE PHOTO LINK") tPhotoCol = th;
+        }
+        if (tLrnCol >= 0 && tPhotoCol >= 0) {
+          for (var tr = 1; tr < tabObj.rows.length; tr++) {
+            var rowLrn = String(tabObj.rows[tr][tLrnCol] || "").trim();
+            if (rowLrn && photoLinksByLrn[rowLrn]) {
+              tabObj.rows[tr][tPhotoCol] = photoLinksByLrn[rowLrn];
+            }
+          }
+        }
+      }
+
       writeTabsToSpreadsheet(ss, tabs);
 
       for (var g2 = 0; g2 < gradeLevels.length; g2++) {
@@ -314,7 +341,7 @@ function doGet(e) {
       ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    var schoolYear = (e && e.parameter && e.parameter.schoolYear) || "SY 2026-2027";
+    var schoolYear = (e && e.parameter && e.parameter.schoolYear) || "SY 2027-2028";
     var rootName = schoolYear + " JHS Enrollment";
     var rootIt = DriveApp.getRootFolder().getFoldersByName(rootName);
     if (!rootIt.hasNext()) {

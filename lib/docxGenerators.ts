@@ -695,7 +695,7 @@ export async function generateBatchRosterDocx(
       ? `Room ${assignedRooms.join(" / ")}`
       : "Room: To Be Assigned";
   const schoolYear =
-    tab.students[0]?.school_year || process.env.SCHOOL_YEAR || "SY 2026-2027";
+    tab.students[0]?.school_year || process.env.SCHOOL_YEAR || "SY 2027-2028";
 
   const formatDoorName = (s?: EnrollmentRecord): string => {
     if (!s) return "";
@@ -931,18 +931,6 @@ export async function generateBatchRosterDocx(
             },
             rows: studentRows,
           }),
-          new Paragraph({
-            spacing: { before: 200, after: 80 },
-            children: [
-              new TextRun({
-                text: `MALE - ${males.length}   |   FEMALE - ${females.length}   |   TOTAL = ${tab.totalCount}`,
-                bold: true,
-                size: 18,
-                color: "1E3A8A",
-              }),
-            ],
-          }),
-          summaryTable,
         ],
       },
     ],
