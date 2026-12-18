@@ -369,25 +369,25 @@ export default function SpreadsheetTabsPanel({
 
           <div
             data-tour="drive-sync-controls"
-            className="flex flex-wrap items-center gap-2"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center"
           >
             <button
               type="button"
               onClick={() => setShowEasySetup((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <Link2 className="h-3.5 w-3.5 text-blue-600" />
-              {appsScriptUrl ? "Drive Connected" : "Connect Google Drive (Easy)"}
+              <Link2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+              <span>{appsScriptUrl ? "Drive Connected" : "Connect Google Drive (Easy)"}</span>
             </button>
             {lastSync?.rootFolderUrl && (
               <a
                 href={lastSync.rootFolderUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
               >
-                <FolderOpen className="h-3.5 w-3.5" />
-                Open Drive Folder
+                <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>Open Drive Folder</span>
               </a>
             )}
             {lastSync?.spreadsheetUrl && (
@@ -395,24 +395,24 @@ export default function SpreadsheetTabsPanel({
                 href={lastSync.spreadsheetUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open Google Sheet
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                <span>Open Google Sheet</span>
               </a>
             )}
             <button
               type="button"
               onClick={handleSyncNow}
               disabled={syncing}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-60"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-800 disabled:opacity-60"
             >
               {syncing ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
               ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" />
               )}
-              {syncing ? "Syncing..." : "Re-sort & Sync Drive / Sheets"}
+              <span>{syncing ? "Syncing..." : "Re-sort & Sync Drive / Sheets"}</span>
             </button>
           </div>
         </div>
@@ -550,83 +550,82 @@ export default function SpreadsheetTabsPanel({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Grade Level Switcher + Batch Pills (Grades 7–10) */}
+          {/* Grade Level Switcher + Batch Cards (Grades 7–10) */}
           <div
             data-tour="grade-batch-switcher"
-            className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm space-y-3"
+            className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
                 1. Choose Grade Level &amp; Batch (Grades 7–10)
               </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1">
-                  <span className="text-[11px] font-bold text-indigo-900">
-                    Max / Section:
-                  </span>
-                  <select
-                    value={batchSizeInput}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setBatchSizeInput(val);
-                      handleUpdateBatchSize(val);
-                    }}
-                    disabled={savingBatchSize}
-                    aria-label="Max students per section"
-                    className="rounded border border-indigo-300 bg-white px-2 py-0.5 text-xs font-bold text-indigo-950"
-                  >
-                    <option value={60}>60 (Default)</option>
-                    <option value={65}>65 students</option>
-                    <option value={70}>70 students</option>
-                    <option value={75}>75 students</option>
-                    <option value={80}>80 students</option>
-                    <option value={90}>90 students</option>
-                    <option value={100}>100 students</option>
-                    <option value={120}>120 students</option>
-                  </select>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                {(
-                  ["All", "Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const
-                ).map((grade) => {
-                  const count =
-                    grade === "All"
-                      ? tabs.length
-                      : tabs.filter((t) => t.tabName.includes(grade)).length;
-                  const active = selectedGradeFilter === grade;
-                  return (
-                    <button
-                      key={grade}
-                      type="button"
-                      onClick={() => {
-                        setSelectedGradeFilter(grade);
-                        const nextList =
-                          grade === "All"
-                            ? tabs
-                            : tabs.filter((t) => t.tabName.includes(grade));
-                        if (
-                          nextList.length > 0 &&
-                          !nextList.some((t) => t.tabName === selectedTabName)
-                        ) {
-                          setSelectedTabName(nextList[0].tabName);
-                        }
-                      }}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                        active
-                          ? "bg-blue-700 text-white shadow-xs"
-                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {grade} ({count})
-                    </button>
-                  );
-                })}
-                </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 sm:justify-start">
+                <span className="text-[11px] font-bold text-indigo-900">
+                  Max / Section:
+                </span>
+                <select
+                  value={batchSizeInput}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setBatchSizeInput(val);
+                    handleUpdateBatchSize(val);
+                  }}
+                  disabled={savingBatchSize}
+                  aria-label="Max students per section"
+                  className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-xs font-bold text-indigo-950"
+                >
+                  <option value={60}>60 (Default)</option>
+                  <option value={65}>65 students</option>
+                  <option value={70}>70 students</option>
+                  <option value={75}>75 students</option>
+                  <option value={80}>80 students</option>
+                  <option value={90}>90 students</option>
+                  <option value={100}>100 students</option>
+                  <option value={120}>120 students</option>
+                </select>
               </div>
             </div>
 
-            {/* Batch Pills */}
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:flex lg:flex-wrap lg:gap-2">
+              {(
+                ["All", "Grade 7", "Grade 8", "Grade 9", "Grade 10"] as const
+              ).map((grade) => {
+                const count =
+                  grade === "All"
+                    ? tabs.length
+                    : tabs.filter((t) => t.tabName.includes(grade)).length;
+                const active = selectedGradeFilter === grade;
+                return (
+                  <button
+                    key={grade}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGradeFilter(grade);
+                      const nextList =
+                        grade === "All"
+                          ? tabs
+                          : tabs.filter((t) => t.tabName.includes(grade));
+                      if (
+                        nextList.length > 0 &&
+                        !nextList.some((t) => t.tabName === selectedTabName)
+                      ) {
+                        setSelectedTabName(nextList[0].tabName);
+                      }
+                    }}
+                    className={`min-h-[38px] rounded-xl px-2.5 py-1.5 text-center text-xs font-bold transition lg:px-4 ${
+                      active
+                        ? "bg-blue-700 text-white shadow-xs"
+                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {grade} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Responsive Batch Cards */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {filteredTabs.map((tab) => {
                 const isSelected = activeTab?.tabName === tab.tabName;
                 const first = tab.students[0];
@@ -641,38 +640,51 @@ export default function SpreadsheetTabsPanel({
                     key={tab.tabName}
                     type="button"
                     onClick={() => setSelectedTabName(tab.tabName)}
-                    className={`flex flex-wrap items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    className={`flex flex-col gap-1.5 rounded-xl border p-3 text-left transition ${
                       isSelected
-                        ? "border-blue-600 bg-blue-700 text-white shadow-xs"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        ? "border-blue-600 bg-blue-700 text-white shadow-sm"
+                        : "border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-slate-50"
                     }`}
                   >
-                    <Table2 className="h-3.5 w-3.5 shrink-0" />
-                    <span>{tab.tabName}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        isSelected
-                          ? "bg-blue-800 text-blue-100"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {tab.totalCount}/{tab.batchCapacity ?? batchSize} • {tab.maleCount}M/{tab.femaleCount}F
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        hasSec
-                          ? isSelected
-                            ? "bg-emerald-500 text-white"
-                            : "bg-emerald-100 text-emerald-800"
-                          : isSelected
-                          ? "bg-amber-400 text-amber-950"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {hasSec
-                        ? `✓ ${first.section}${hasRoom ? ` • ${first.room_number}` : ""}`
-                        : "Unassigned"}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold sm:text-sm">
+                        <Table2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{tab.tabName}</span>
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          hasSec
+                            ? isSelected
+                              ? "bg-emerald-500 text-white"
+                              : "bg-emerald-100 text-emerald-800"
+                            : isSelected
+                            ? "bg-amber-400 text-amber-950"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {hasSec
+                          ? `✓ ${first.section}${hasRoom ? ` • ${first.room_number}` : ""}`
+                          : "Unassigned"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span
+                        className={
+                          isSelected ? "text-blue-100" : "text-slate-500"
+                        }
+                      >
+                        {tab.totalCount}/{tab.batchCapacity ?? batchSize} slots filled
+                      </span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-semibold ${
+                          isSelected
+                            ? "bg-blue-800 text-blue-100"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {tab.maleCount}M / {tab.femaleCount}F
+                      </span>
+                    </div>
                   </button>
                 );
               })}
@@ -702,7 +714,7 @@ export default function SpreadsheetTabsPanel({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     Target Grade &amp; Batch
@@ -778,10 +790,10 @@ export default function SpreadsheetTabsPanel({
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="w-full sm:w-auto">
                   <div
                     data-tour="batch-downloads"
-                    className="flex flex-wrap items-center gap-2"
+                    className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center"
                   >
                   <a
                     href={`/api/tabs/roster?tab=${encodeURIComponent(
@@ -797,24 +809,104 @@ export default function SpreadsheetTabsPanel({
                       )?.room_number || ""
                     )}&v=${refreshTrigger}`}
                     download
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
                   >
-                    <FileText className="h-3.5 w-3.5" />
+                    <FileText className="h-3.5 w-3.5 shrink-0" />
                     Download Class/Batch Roster (.docx)
                   </a>
                   <button
                     type="button"
                     onClick={() => handleDownloadTabCsv(activeTab)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 shrink-0" />
                     Download Tab CSV
                   </button>
                   </div>
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              {/* Mobile Card View (< md) */}
+              <div className="grid grid-cols-1 gap-2.5 p-3 md:hidden">
+                {activeTab.students.map((s, idx) => (
+                  <div
+                    key={s.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-slate-900">
+                          {idx + 1}. {s.last_name}, {s.first_name} {s.middle_name}{" "}
+                          {s.extension}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          LRN: {s.lrn}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          s.sex === "Male"
+                            ? "bg-sky-100 text-sky-800"
+                            : "bg-pink-100 text-pink-800"
+                        }`}
+                      >
+                        {s.sex}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                        {s.grade_level}
+                      </span>
+                      {s.general_average && (
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            Number.parseFloat(s.general_average) >= 88
+                              ? "bg-indigo-100 text-indigo-800"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          Avg: {s.general_average}
+                        </span>
+                      )}
+                      {s.pwd_sned && s.pwd_sned !== "None" && (
+                        <span className="rounded bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">
+                          {s.pwd_sned}
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          s.section && s.section !== "To Be Assigned"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {s.section || "To Be Assigned"} • Rm{" "}
+                        {s.room_number || "TBA"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-slate-200/80 pt-1.5 text-[11px] text-slate-600">
+                      <span className="truncate pr-2">
+                        Guardian: {s.guardian_name} ({s.guardian_contact})
+                      </span>
+                      {s.drive_photo_url && s.drive_photo_url.startsWith("http") && (
+                        <a
+                          href={s.drive_photo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 hover:underline"
+                        >
+                          Photo <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tablet / Laptop / Desktop Table (>= md) */}
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-100/80 font-bold uppercase tracking-wider text-slate-600">

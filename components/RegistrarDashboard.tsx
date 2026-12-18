@@ -691,7 +691,7 @@ export default function RegistrarDashboard({
       {/* Admin Verification & Quick Actions Overview */}
       <div
         data-tour="quick-panels"
-        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
       >
         {/* Panel 1: Grade 7 Priority Batches */}
         <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
@@ -877,64 +877,77 @@ export default function RegistrarDashboard({
         </div>
       </div>
 
-      {/* Sub-view Switcher + Create Student QR */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div data-tour="view-tabs" className="flex flex-wrap items-center gap-2">
+      {/* Responsive Navigation Tabs + Admin Action Toolbar */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-sm sm:p-4">
+        <div
+          data-tour="view-tabs"
+          className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-100/90 p-1.5 sm:grid-cols-3"
+          role="tablist"
+          aria-label="Dashboard Views"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={viewMode === "records"}
             onClick={() => setViewMode("records")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm lg:text-base ${
+            className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
               viewMode === "records"
-                ? "bg-blue-700 text-white shadow-xs"
-                : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+                ? "bg-blue-700 text-white shadow-sm"
+                : "text-slate-700 hover:bg-white/80 hover:text-slate-900"
             }`}
           >
-            <Users className="h-4 w-4" />
-            All Enrollees
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="truncate">All Enrollees</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={viewMode === "fb-post"}
             onClick={() => setViewMode("fb-post")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm lg:text-base ${
+            className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
               viewMode === "fb-post"
-                ? "bg-blue-700 text-white shadow-xs"
-                : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+                ? "bg-blue-700 text-white shadow-sm"
+                : "text-slate-700 hover:bg-white/80 hover:text-slate-900"
             }`}
           >
-            <Users className="h-4 w-4" />
-            Official FB Post Link (
-            {
-              records.filter(
-                (r) => r.registration_source === "Official FB Post Link"
-              ).length
-            }
-            )
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              FB Post Link (
+              {
+                records.filter(
+                  (r) => r.registration_source === "Official FB Post Link"
+                ).length
+              }
+              )
+            </span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={viewMode === "tabs"}
             onClick={() => setViewMode("tabs")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition sm:text-sm lg:text-base ${
+            className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition sm:text-sm ${
               viewMode === "tabs"
-                ? "bg-blue-700 text-white shadow-xs"
-                : "border border-slate-200 bg-white/95 text-slate-700 hover:bg-slate-50"
+                ? "bg-blue-700 text-white shadow-sm"
+                : "text-slate-700 hover:bg-white/80 hover:text-slate-900"
             }`}
           >
-            <Table2 className="h-4 w-4" />
-            60-Student Tabs &amp; Drive Sync
+            <Table2 className="h-4 w-4 shrink-0" />
+            <span className="truncate">60-Student Tabs &amp; Drive</span>
           </button>
         </div>
 
         <div
           data-tour="qr-fb-actions"
-          className="flex flex-wrap items-center gap-2"
+          className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center lg:justify-end"
         >
           <button
             type="button"
             onClick={() => setTourOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 shadow-xs transition hover:bg-emerald-100 sm:text-sm"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 shadow-xs transition hover:bg-emerald-100 sm:text-sm"
           >
-            <Compass className="h-4 w-4" />
-            How to Use (Tour)
+            <Compass className="h-4 w-4 shrink-0" />
+            <span className="truncate">How to Use</span>
           </button>
           <button
             type="button"
@@ -947,26 +960,26 @@ export default function RegistrarDashboard({
                 message: fbUrl,
               });
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-blue-50 px-3.5 py-2.5 text-xs font-bold text-blue-800 shadow-xs transition hover:bg-blue-100 sm:text-sm"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 shadow-xs transition hover:bg-blue-100 sm:text-sm"
           >
-            <Copy className="h-4 w-4" />
-            Copy FB Post Link
+            <Copy className="h-4 w-4 shrink-0" />
+            <span className="truncate">Copy FB Link</span>
           </button>
           {userRole === "developer" && (
             <button
               type="button"
               onClick={() => setDevPassModalOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-purple-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-purple-800 sm:text-sm lg:text-base"
+              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-purple-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-purple-800 sm:text-sm"
             >
-              <KeyRound className="h-4 w-4" />
-              Change Admin Password
+              <KeyRound className="h-4 w-4 shrink-0" />
+              <span className="truncate">Admin Password</span>
             </button>
           )}
           <button
             type="button"
             disabled={togglingSpecialLock}
             onClick={handleToggleSpecialProgramsLock}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold shadow-xs transition sm:text-sm ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold shadow-xs transition sm:text-sm ${
               specialProgramsUnlocked
                 ? "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                 : "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
@@ -974,21 +987,23 @@ export default function RegistrarDashboard({
             title="Lock or unlock Balik-Aral and Open High School Program (OHSP) on all enrollment forms"
           >
             {specialProgramsUnlocked ? (
-              <Unlock className="h-4 w-4 text-emerald-700" />
+              <Unlock className="h-4 w-4 shrink-0 text-emerald-700" />
             ) : (
-              <Lock className="h-4 w-4 text-amber-700" />
+              <Lock className="h-4 w-4 shrink-0 text-amber-700" />
             )}
-            {specialProgramsUnlocked
-              ? "Balik-Aral & OHSP: Unlocked"
-              : "Unlock Balik-Aral & OHSP"}
+            <span className="truncate">
+              {specialProgramsUnlocked
+                ? "Balik-Aral & OHSP: Open"
+                : "Unlock Balik-Aral & OHSP"}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setQrModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-800 sm:text-sm lg:text-base"
+            className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-800 sm:col-span-1 sm:text-sm"
           >
-            <QrCode className="h-4 w-4" />
-            Create Student QR
+            <QrCode className="h-4 w-4 shrink-0" />
+            <span className="truncate">Create Student QR</span>
           </button>
         </div>
       </div>
