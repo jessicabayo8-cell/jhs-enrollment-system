@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Compass,
   Copy,
   Download,
   ExternalLink,
@@ -33,6 +34,7 @@ import SpreadsheetTabsPanel from "./SpreadsheetTabsPanel";
 import AdminEditModal from "./AdminEditModal";
 import StudentQrModal from "./StudentQrModal";
 import StudentProfileModal from "./StudentProfileModal";
+import AdminWalkthroughTour from "./AdminWalkthroughTour";
 import { useFeedback } from "./FeedbackProvider";
 import { formatReadableDate, resolveStudentPhotoSrc } from "@/lib/photoUtils";
 import type {
@@ -73,6 +75,7 @@ export default function RegistrarDashboard({
     null
   );
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [deskPinModal, setDeskPinModal] = useState<{
     studentName: string;
     lrn: string;
@@ -506,7 +509,10 @@ export default function RegistrarDashboard({
     <div className="space-y-6">
       {/* KPI Summary Cards */}
       {stats && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div
+          data-tour="kpi-cards"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+        >
           <div className="rounded-xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
             <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
               <span>Total Enrollees</span>
@@ -546,7 +552,10 @@ export default function RegistrarDashboard({
       )}
 
       {/* Admin Verification & Quick Actions Overview */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div
+        data-tour="quick-panels"
+        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+      >
         {/* Panel 1: Grade 7 Priority Batches */}
         <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm">
           <div className="mb-2.5 flex items-center justify-between">
@@ -731,7 +740,7 @@ export default function RegistrarDashboard({
 
       {/* Sub-view Switcher + Create Student QR */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="view-tabs" className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setViewMode("records")}
@@ -776,7 +785,18 @@ export default function RegistrarDashboard({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          data-tour="qr-fb-actions"
+          className="flex flex-wrap items-center gap-2"
+        >
+          <button
+            type="button"
+            onClick={() => setTourOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 shadow-xs transition hover:bg-emerald-100 sm:text-sm"
+          >
+            <Compass className="h-4 w-4" />
+            How to Use (Tour)
+          </button>
           <button
             type="button"
             onClick={async () => {
@@ -815,12 +835,17 @@ export default function RegistrarDashboard({
       </div>
 
       {viewMode === "tabs" ? (
-        <SpreadsheetTabsPanel refreshTrigger={refreshTrigger} />
+        <div data-tour="tabs-panel">
+          <SpreadsheetTabsPanel refreshTrigger={refreshTrigger} />
+        </div>
       ) : (
         <>
 
       {/* Search & Filters Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5">
+      <div
+        data-tour="search-filters"
+        className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-sm sm:p-5"
+      >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -894,7 +919,7 @@ export default function RegistrarDashboard({
       </div>
 
       {/* Records List Grouped by Grade Level (Collapsible Hide / Open) */}
-      <div className="space-y-4">
+      <div data-tour="student-roster" className="space-y-4">
         {loading ? (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-white/95 py-14 text-sm text-slate-500 shadow-sm">
             <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
@@ -1549,6 +1574,12 @@ export default function RegistrarDashboard({
       <StudentQrModal
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
+      />
+
+      <AdminWalkthroughTour
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+        onRequestViewMode={(m) => setViewMode(m)}
       />
 
       <StudentProfileModal
