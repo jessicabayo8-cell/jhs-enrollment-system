@@ -786,7 +786,16 @@ export default function SpreadsheetTabsPanel({
                   <a
                     href={`/api/tabs/roster?tab=${encodeURIComponent(
                       activeTab.tabName
-                    )}`}
+                    )}&section=${encodeURIComponent(
+                      activeTab.students.find(
+                        (s) => s.section && s.section !== "To Be Assigned"
+                      )?.section || ""
+                    )}&room=${encodeURIComponent(
+                      activeTab.students.find(
+                        (s) =>
+                          s.room_number && s.room_number !== "To Be Assigned"
+                      )?.room_number || ""
+                    )}&v=${refreshTrigger}`}
                     download
                     className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
                   >

@@ -12,6 +12,7 @@ import {
   ShadingType,
   Table,
   TableCell,
+  TableLayoutType,
   TableRow,
   TextRun,
   WidthType,
@@ -706,18 +707,22 @@ export async function generateBatchRosterDocx(
     return `${s.last_name},${firstPart}, ${middlePart}`;
   };
 
+  const NO_COL_DXA = 553;
+  const NAME_COL_DXA = 4550;
+  const TOTAL_TABLE_DXA = (NO_COL_DXA + NAME_COL_DXA) * 2; // 10206 dxa = A4 (11906) - margins (850*2)
+
   const makeRosterCell = (
     text: string,
     opts?: {
       bold?: boolean;
-      widthPct?: number;
+      widthDxa?: number;
       align?: (typeof AlignmentType)[keyof typeof AlignmentType];
       fill?: string;
     }
   ) =>
     new TableCell({
-      width: opts?.widthPct
-        ? { size: opts.widthPct, type: WidthType.PERCENTAGE }
+      width: opts?.widthDxa
+        ? { size: opts.widthDxa, type: WidthType.DXA }
         : undefined,
       shading: opts?.fill
         ? { fill: opts.fill, type: ShadingType.CLEAR, color: "auto" }
@@ -747,17 +752,18 @@ export async function generateBatchRosterDocx(
   const studentRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
+      cantSplit: true,
       children: [
-        makeRosterCell("No.", { bold: true, widthPct: 6 }),
+        makeRosterCell("No.", { bold: true, widthDxa: NO_COL_DXA }),
         makeRosterCell("NAME", {
           bold: true,
-          widthPct: 44,
+          widthDxa: NAME_COL_DXA,
           align: AlignmentType.CENTER,
         }),
-        makeRosterCell("No.", { bold: true, widthPct: 6 }),
+        makeRosterCell("No.", { bold: true, widthDxa: NO_COL_DXA }),
         makeRosterCell("NAME", {
           bold: true,
-          widthPct: 44,
+          widthDxa: NAME_COL_DXA,
           align: AlignmentType.CENTER,
         }),
       ],
@@ -769,11 +775,12 @@ export async function generateBatchRosterDocx(
     const f = females[i];
     studentRows.push(
       new TableRow({
+        cantSplit: true,
         children: [
-          makeRosterCell(m ? String(i + 1) : "", { widthPct: 6 }),
-          makeRosterCell(formatDoorName(m), { widthPct: 44 }),
-          makeRosterCell(f ? String(i + 1) : "", { widthPct: 6 }),
-          makeRosterCell(formatDoorName(f), { widthPct: 44 }),
+          makeRosterCell(m ? String(i + 1) : "", { widthDxa: NO_COL_DXA }),
+          makeRosterCell(formatDoorName(m), { widthDxa: NAME_COL_DXA }),
+          makeRosterCell(f ? String(i + 1) : "", { widthDxa: NO_COL_DXA }),
+          makeRosterCell(formatDoorName(f), { widthDxa: NAME_COL_DXA }),
         ],
       })
     );
@@ -912,7 +919,9 @@ export async function generateBatchRosterDocx(
             ],
           }),
           new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
+            width: { size: TOTAL_TABLE_DXA, type: WidthType.DXA },
+            layout: TableLayoutType.FIXED,
+            columnWidths: [NO_COL_DXA, NAME_COL_DXA, NO_COL_DXA, NAME_COL_DXA],
             borders: {
               top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
               bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },

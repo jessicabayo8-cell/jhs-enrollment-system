@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import {
   getBatchSizeSetting,
@@ -8,8 +8,10 @@ import {
 import { buildSpreadsheetTabGroups } from "@/lib/grouping";
 import {
   getSchoolIdBatchFolder,
+  markLrnUpdated,
   restoreEnrollmentsIfEmpty,
   syncEnrollmentDriveAndSheets,
+  syncEnrollmentDriveAndSheetsWithRetry,
   type SchoolIdFolderRename,
 } from "@/lib/googleSync";
 
@@ -58,6 +60,7 @@ export async function POST(request: NextRequest) {
         section: sectionName,
         room_number: roomNumber,
       });
+      markLrnUpdated(student.lrn);
       if (updated && student.id === firstStudent?.id) {
         updatedFirstStudent = updated;
       }
@@ -83,7 +86,19 @@ export async function POST(request: NextRequest) {
       });
     } catch (err) {
       console.error("Sync after assign-section failed:", err);
+      syncSummary = await syncEnrollmentDriveAndSheetsWithRetry(
+        { skipRosterDocx: true },
+        2
+      );
     }
+
+    // Also update the Batch Rosters .docx in Google Drive in the background
+    after(async () => {
+      await syncEnrollmentDriveAndSheetsWithRetry(
+        { skipRosterDocx: false },
+        2
+      );
+    });
 
     return NextResponse.json({
       success: true,
