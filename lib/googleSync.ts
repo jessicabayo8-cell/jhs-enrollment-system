@@ -14,9 +14,12 @@ import {
   generateKasunduanDocx,
 } from "./docxGenerators";
 import {
+  buildKeyPopGradeGroups,
   buildSpreadsheetTabGroups,
+  enrollmentToKeyPopRow,
   enrollmentToSpreadsheetRow,
   EXACT_SPREADSHEET_HEADERS,
+  KEYPOP_SPREADSHEET_HEADERS,
 } from "./grouping";
 import type { DriveSyncSummary, EnrollmentRecord } from "./types";
 
@@ -648,6 +651,8 @@ export async function syncEnrollmentDriveAndSheets(options?: {
           maxBatchSize?: number;
           headers: string[];
           row: string[];
+          keypopHeaders: string[];
+          keypopRow: string[];
         }
       | undefined;
 
@@ -676,11 +681,13 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         maxBatchSize: gradeCap,
         headers: Array.from(EXACT_SPREADSHEET_HEADERS),
         row: enrollmentToSpreadsheetRow(singleTargetRecord, assignedTab),
+        keypopHeaders: Array.from(KEYPOP_SPREADSHEET_HEADERS),
+        keypopRow: enrollmentToKeyPopRow(singleTargetRecord),
       };
     }
 
     // For single-student fast submit, rely on Code.gs upsertStudent so we don't rewrite all sheets;
-    // for full sync, send the complete tabsPayload.
+    // for full sync, send the complete tabsPayload and per-grade KeyPop ScanMo lists.
     const tabsPayload = singleTargetRecord
       ? []
       : tabGroups.map((group) => ({
@@ -693,6 +700,33 @@ export async function syncEnrollmentDriveAndSheets(options?: {
           ],
         }));
 
+    const keypopByGrade = singleTargetRecord
+      ? []
+      : buildKeyPopGradeGroups(allRecords).filter((g) => g.studentCount > 0);
+
+    if (!singleTargetRecord) {
+      const escapeCsv = (val: string) => {
+        const s = String(val ?? "");
+        if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      };
+      for (const kp of keypopByGrade) {
+        const csvContent = kp.rows
+          .map((row) => row.map(escapeCsv).join(","))
+          .join("\r\n");
+        filesPayload.push({
+          kind: "doc",
+          folderPath: kp.gradeLevel,
+          filename: `${kp.gradeLevel.replace(/\s+/g, "_")}_KeyPop_ScanMo.csv`,
+          mimeType: "text/csv",
+          base64: Buffer.from(csvContent, "utf-8").toString("base64"),
+        });
+        foldersCreated.add(`${SCHOOL_YEAR} JHS Enrollment/${kp.gradeLevel}`);
+      }
+    }
+
     const res = await fetch(appsScriptUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -700,6 +734,7 @@ export async function syncEnrollmentDriveAndSheets(options?: {
         schoolYear: SCHOOL_YEAR,
         files: filesPayload,
         tabs: tabsPayload,
+        keypopByGrade,
         upsertStudent: upsertStudentPayload,
         schoolIdRenames: options?.schoolIdRenames,
       }),

@@ -573,6 +573,44 @@ export default function SpreadsheetTabsPanel({
         </div>
       ) : (
         <div className="space-y-4">
+          {/* ScanMo / KeyPop Per-Grade Export Card */}
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/60 p-4 shadow-sm sm:p-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-950 sm:text-sm">
+                  ScanMo / KeyPop Student Masterlist (Per Grade Level)
+                </h4>
+                <p className="mt-0.5 text-[11px] text-slate-600 sm:text-xs">
+                  Format:{" "}
+                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-emerald-900 ring-1 ring-emerald-200">
+                    StudentID, CustomID, FirstName, LastName, GradeLevel, Section
+                  </code>{" "}
+                  (StudentID is blank; all students per grade are grouped together and synced to{" "}
+                  <strong>Grade 7 / 8 / 9 / 10</strong> folders in Google Drive).
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
+                {(
+                  ["Grade 7", "Grade 8", "Grade 9", "Grade 10", "All"] as const
+                ).map((g) => (
+                  <a
+                    key={g}
+                    href={`/api/tabs/keypop?grade=${encodeURIComponent(g)}`}
+                    download
+                    className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold shadow-2xs transition ${
+                      g === "All"
+                        ? "col-span-2 bg-emerald-700 text-white hover:bg-emerald-800 sm:col-span-1"
+                        : "border border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50"
+                    }`}
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                    <span>{g === "All" ? "All Grades CSV" : `${g} KeyPop`}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* Grade Level Switcher + Batch Cards (Grades 7–10) */}
           <div
             data-tour="grade-batch-switcher"

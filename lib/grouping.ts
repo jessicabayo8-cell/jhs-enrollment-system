@@ -284,6 +284,60 @@ export function buildSpreadsheetTabGroups(
   return tabs;
 }
 
+export const KEYPOP_SPREADSHEET_HEADERS = [
+  "StudentID",
+  "CustomID",
+  "FirstName",
+  "LastName",
+  "GradeLevel",
+  "Section",
+] as const;
+
+export function enrollmentToKeyPopRow(record: EnrollmentRecord): string[] {
+  const firstName = [record.first_name, record.extension]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const section =
+    record.section && record.section !== "To Be Assigned"
+      ? record.section.trim()
+      : "";
+  return [
+    "", // KeyPop StudentID must be blank
+    record.lrn.trim(),
+    firstName,
+    record.last_name.trim(),
+    record.grade_level,
+    section,
+  ];
+}
+
+export function buildKeyPopGradeGroups(allRecords: EnrollmentRecord[]): Array<{
+  gradeLevel: EnrollmentRecord["grade_level"];
+  rows: string[][];
+  studentCount: number;
+}> {
+  const grades: EnrollmentRecord["grade_level"][] = [
+    "Grade 7",
+    "Grade 8",
+    "Grade 9",
+    "Grade 10",
+  ];
+  return grades.map((gradeLevel) => {
+    const gradeStudents = allRecords
+      .filter((r) => r.grade_level === gradeLevel)
+      .sort(compareStudentsAlphabetically);
+    return {
+      gradeLevel,
+      studentCount: gradeStudents.length,
+      rows: [
+        Array.from(KEYPOP_SPREADSHEET_HEADERS),
+        ...gradeStudents.map(enrollmentToKeyPopRow),
+      ],
+    };
+  });
+}
+
 export function enrollmentToSpreadsheetRow(
   record: EnrollmentRecord,
   assignedTab: string

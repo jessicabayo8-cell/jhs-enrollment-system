@@ -122,6 +122,10 @@ function doPost(e) {
               if (gSsIt.hasNext()) {
                 spreadsheetsToClean.push(SpreadsheetApp.openById(gSsIt.next().getId()));
               }
+              var gKpIt = gFolder.getFilesByName(gName + " - KeyPop ScanMo List");
+              if (gKpIt.hasNext()) {
+                spreadsheetsToClean.push(SpreadsheetApp.openById(gKpIt.next().getId()));
+              }
             }
           }
           for (var ssi = 0; ssi < spreadsheetsToClean.length; ssi++) {
@@ -134,14 +138,15 @@ function doPost(e) {
               var hdrs = vals[0];
               var lrnCol = -1;
               for (var hi = 0; hi < hdrs.length; hi++) {
-                if (String(hdrs[hi]).trim().toUpperCase() === "LRN") {
+                var hKey = String(hdrs[hi]).trim().toUpperCase();
+                if (hKey === "LRN" || hKey === "CUSTOMID") {
                   lrnCol = hi;
                   break;
                 }
               }
               if (lrnCol >= 0) {
                 for (var ri = vals.length - 1; ri >= 1; ri--) {
-                  if (String(vals[ri][lrnCol]).trim() === targetLrn) {
+                  if (String(vals[ri][lrnCol]).replace(/\D/g, "") === targetLrn.replace(/\D/g, "")) {
                     sh.deleteRow(ri + 1);
                   }
                 }
@@ -256,6 +261,10 @@ function doPost(e) {
       var targetGradeFolder = gradeFolderMap[up.gradeLevel] || getOrCreateFolder(rootFolder, up.gradeLevel || "Grade 7");
       var gradeSsUp = getOrCreateSpreadsheet(targetGradeFolder, (up.gradeLevel || "Grade 7") + " - Enrolled Students");
       upsertStudentRowToSpreadsheet(gradeSsUp, up.targetTab, up.headers, rowCopy, up.lrn, up.maxBatchSize);
+      if (up.keypopHeaders && up.keypopRow) {
+        var kpSsUp = getOrCreateSpreadsheet(targetGradeFolder, (up.gradeLevel || "Grade 7") + " - KeyPop ScanMo List");
+        upsertKeyPopRowToSpreadsheet(kpSsUp, up.keypopHeaders, up.keypopRow, up.lrn);
+      }
     } else {
       // Inject newly uploaded photoLinks into tabs BEFORE writing Master & Grade spreadsheets
       for (var ti = 0; ti < tabs.length; ti++) {
@@ -293,6 +302,15 @@ function doPost(e) {
         }
         var gradeSs = getOrCreateSpreadsheet(gFolder2, gName2 + " - Enrolled Students");
         writeTabsToSpreadsheet(gradeSs, gradeTabs);
+      }
+
+      // Sync per-grade KeyPop / ScanMo master spreadsheets (all students of each grade together in their own grade folder)
+      var keypopList = data.keypopByGrade || [];
+      for (var kpIdx = 0; kpIdx < keypopList.length; kpIdx++) {
+        var kpItem = keypopList[kpIdx];
+        var kpFolder = gradeFolderMap[kpItem.gradeLevel] || getOrCreateFolder(rootFolder, kpItem.gradeLevel);
+        var kpSs = getOrCreateSpreadsheet(kpFolder, kpItem.gradeLevel + " - KeyPop ScanMo List");
+        writeKeyPopSpreadsheet(kpSs, kpItem.rows);
       }
     }
 
@@ -663,4 +681,63 @@ function upsertStudentRowToSpreadsheet(ss, preferredTabName, headers, row, lrn, 
   rowRange.setVerticalAlignment("middle");
   rowRange.setBackground(nextRow % 2 === 0 ? "#FFFFFF" : "#F8FAFC");
   rowRange.setBorder(true, true, true, true, true, true, "#CBD5E1", SpreadsheetApp.BorderStyle.SOLID);
+}
+
+function writeKeyPopSpreadsheet(ss, rows) {
+  var sheets = ss.getSheets();
+  var sheet = sheets[0];
+  if (sheet.getName() !== "Students") {
+    sheet.setName("Students");
+  }
+  for (var s = sheets.length - 1; s >= 1; s--) {
+    ss.deleteSheet(sheets[s]);
+  }
+  sheet.clearContents();
+  if (!rows || rows.length === 0) return;
+
+  var numRows = rows.length;
+  var numCols = rows[0].length;
+  // Format CustomID (Col B) as plain text so 12-digit LRNs never become scientific notation
+  sheet.getRange(1, 2, Math.max(numRows, 2), 1).setNumberFormat("@");
+  var range = sheet.getRange(1, 1, numRows, numCols);
+  range.setValues(rows);
+  range.setFontFamily("Arial");
+  range.setFontSize(10);
+  range.setVerticalAlignment("middle");
+
+  sheet.setFrozenRows(1);
+  var headerRange = sheet.getRange(1, 1, 1, numCols);
+  headerRange.setBackground("#1E3A8A");
+  headerRange.setFontColor("#FFFFFF");
+  headerRange.setFontWeight("bold");
+  headerRange.setHorizontalAlignment("center");
+  sheet.autoResizeColumns(1, numCols);
+}
+
+function upsertKeyPopRowToSpreadsheet(ss, headers, row, lrn) {
+  var cleanLrn = String(lrn || "").replace(/\D/g, "");
+  var sheet = ss.getSheets()[0];
+  if (sheet.getName() !== "Students") {
+    sheet.setName("Students");
+  }
+  if (sheet.getLastRow() === 0) {
+    var hdrRange = sheet.getRange(1, 1, 1, headers.length);
+    hdrRange.setValues([headers]);
+    hdrRange.setBackground("#1E3A8A");
+    hdrRange.setFontColor("#FFFFFF");
+    hdrRange.setFontWeight("bold");
+    hdrRange.setHorizontalAlignment("center");
+    sheet.setFrozenRows(1);
+  }
+  var vals = sheet.getDataRange().getValues();
+  for (var ri = 1; ri < vals.length; ri++) {
+    if (String(vals[ri][1] || "").replace(/\D/g, "") === cleanLrn && cleanLrn) {
+      sheet.getRange(ri + 1, 2).setNumberFormat("@");
+      sheet.getRange(ri + 1, 1, 1, row.length).setValues([row]);
+      return;
+    }
+  }
+  var nextRow = sheet.getLastRow() + 1;
+  sheet.getRange(nextRow, 2).setNumberFormat("@");
+  sheet.getRange(nextRow, 1, 1, row.length).setValues([row]);
 }
